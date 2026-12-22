@@ -76,7 +76,7 @@ Useful for exercising the API/engine on its own, but a run with no reachable age
 | `/simulate/{id}` | GET | Run status: `{"id", "status", "ticks", "events", "error"}` |
 | `/simulate/{id}` | DELETE | Stop (if active) and forget a run — `204`/`404` |
 | `/simulate/{id}/events` | GET | Full recorded event history for the run |
-| `/simulate/{id}/stream` | GET | Server-Sent Events: replays history, then streams new events live until the run ends |
+| `/simulate/{id}/stream` | GET | Server-Sent Events: replays history, then streams live until the run ends; resumes from `Last-Event-ID` (see [the data contract](docs/viewer-data-contract.md)) |
 | `/metrics` | GET | Aggregate counters across all runs (total/running/completed, ticks, events) |
 | `/ui/` | GET | Embedded web viewer (see [Web viewer](#web-viewer)) |
 
