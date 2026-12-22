@@ -28,10 +28,10 @@ export const LEVELS = [
   '1111100000000000',
 ]
 
-/** g grass, r rock, p path, s stairs, w water, . nothing. */
+/** g grass, r rock, p path, s stairs, w water. */
 export const GROUNDS = [
-  '.rrrgggggwwgg...',
-  'rrrrgggggwwgggg.',
+  'rrrrgggggwwggggg',
+  'rrrrgggggwwggggg',
   'rrrpgggggwwggggg',
   'gggpggggwwgggggg',
   'gggsgggwwggggggg',
@@ -42,8 +42,8 @@ export const GROUNDS = [
   'gggpgggwwwwwwggg',
   'gggpgggwwwwwwwgg',
   'pppppggwwwwwwwwg',
-  '.ggpggwwwwwwwww.',
-  '..gpg.wwwwwgg...',
+  'gggpggwwwwwwwwwg',
+  'gggpggwwwwwwgggg',
 ]
 
 const CODES: Record<string, Ground> = { g: 'grass', r: 'rock', p: 'path', s: 'stairs', w: 'water' }
@@ -56,7 +56,7 @@ export function cellAt(col: number, row: number): Cell | undefined {
 /** Top vertex of tile (0, 0) at water level. */
 const ORIGIN = { x: 240, y: 116 }
 
-const ground = organic(cellAt, 3)
+const ground = organic(cellAt, { cols: GROUNDS[0]?.length ?? 0, rows: GROUNDS.length }, 3)
 /** Voxels per cell. */
 const SPAN = 8 / CUT
 
@@ -167,7 +167,7 @@ export function highlandRuns(): Run[] {
       const row = sum - col
       const x = ORIGIN.x + (col - row) * (16 / CUT)
       const y = ORIGIN.y + sum * (8 / CUT)
-      runs = runs.concat(cellRuns(ground, col, row, x, y))
+      runs = runs.concat(cellRuns(ground, col, row, x, y, ORIGIN.x + (cols - rows) * (8 / CUT)))
     }
     for (const thing of things) if (thing.diagonal === sum) runs = runs.concat(thing.runs())
   }
