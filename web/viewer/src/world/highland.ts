@@ -6,19 +6,19 @@ import type { Run } from '../art/pixels'
 import { type Model, renderModel } from '../art/solid'
 import { BLOSSOM_TREE } from '../art/worldModels'
 import { PINE, ROCK, WILDFLOWERS } from './natureModels'
-import { type Cell, type Ground, STEP, tileRuns } from './terrain'
+import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP } from './terrain'
 
 export const HIGHLAND_SIZE = { width: 512, height: 416 } as const
 
 /** Levels above water. Rows run down-left, columns down-right. */
 export const LEVELS = [
-  '4444443333222111',
-  '4444443333222111',
-  '4444433333222111',
-  '4444333333221111',
-  '3333333322221111',
-  '3333332222111111',
-  '2222222211111111',
+  '4444433333322111',
+  '4444443333322111',
+  '4444443333322111',
+  '4444443333221111',
+  '3333222222211111',
+  '3333222222111111',
+  '2222222222111111',
   '2222221111111111',
   '1111111111111111',
   '1111111000000111',
@@ -30,20 +30,20 @@ export const LEVELS = [
 
 /** g grass, r rock, p path, s stairs, w water, . nothing. */
 export const GROUNDS = [
-  'rrrrggggwwgggggg',
-  'rrrrggggwwgggggg',
-  'rrrpggggwwgggggg',
+  '.rrrgggggwwgg...',
+  'rrrrgggggwwgggg.',
+  'rrrpgggggwwggggg',
   'gggpggggwwgggggg',
+  'gggsgggwwggggggg',
+  'gggpgggwwggggggg',
   'gggsggggwwgggggg',
-  'gggpggggwwgggggg',
-  'gggsggggwwgggggg',
-  'gggpggggwwgggggg',
-  'gggsggggwwgggggg',
+  'gggpgggggwwggggg',
+  'gggsggggwwwggggg',
   'gggpgggwwwwwwggg',
   'gggpgggwwwwwwwgg',
   'pppppggwwwwwwwwg',
-  'gggpggwwwwwwwwwg',
-  'gggpg.wwwwwggg..',
+  '.ggpggwwwwwwwww.',
+  '..gpg.wwwwwgg...',
 ]
 
 const CODES: Record<string, Ground> = { g: 'grass', r: 'rock', p: 'path', s: 'stairs', w: 'water' }
@@ -56,9 +56,17 @@ export function cellAt(col: number, row: number): Cell | undefined {
 /** Top vertex of tile (0, 0) at water level. */
 const ORIGIN = { x: 240, y: 116 }
 
-/** Screen position of a point in voxels, on the ground of the tile under it. */
+const ground = organic(cellAt, 3)
+/** Voxels per cell. */
+const SPAN = 8 / CUT
+
+/** The nearest cell a footprint stands on: the thing is drawn straight after it. */
+const diagonalOf = (x: number, y: number, reach: readonly number[]) =>
+  Math.floor((x + (reach[0] ?? 0)) / SPAN) + Math.floor((y + (reach[1] ?? 0)) / SPAN)
+
+/** Screen position of a point in voxels, on the ground under it. */
 function standing(x: number, y: number) {
-  const level = cellAt(Math.floor(x / 8), Math.floor(y / 8))?.level ?? 0
+  const level = ground(Math.floor(x / SPAN), Math.floor(y / SPAN))?.level ?? 0
   return { x: ORIGIN.x + (x - y) * 2, y: ORIGIN.y + x + y - level * STEP }
 }
 
@@ -82,11 +90,19 @@ const PROPS: readonly Prop[] = [
   [TREE_MODEL, 108, 12],
   [TREE_MODEL, 100, 28],
   [TREE_MODEL, 122, 40],
-  [TREE_MODEL, 86, 22],
+  [TREE_MODEL, 94, 20],
   [BLOSSOM_TREE, 100, 52],
   [BLOSSOM_TREE, 116, 66],
   [BLOSSOM_TREE, 92, 60],
   [BLOSSOM_TREE, 44, 90],
+  [BUSH, 34, 34],
+  [ROCK, 52, 33],
+  [BUSH, 6, 34],
+  [ROCK, 8, 50],
+  [BUSH, 42, 47],
+  [ROCK, 58, 62],
+  [BUSH, 86, 66],
+  [ROCK, 110, 74],
   [BUSH, 20, 52],
   [BUSH, 52, 60],
   [BUSH, 118, 82],
@@ -118,19 +134,21 @@ const move = (runs: readonly Run[], by: { x: number; y: number }) =>
   runs.map((run) => ({ ...run, x: run.x + by.x, y: run.y + by.y }))
 
 export function highlandRuns(): Run[] {
+  const stairs = GROUNDS.flatMap((line, row) => [...line].flatMap((code, col) => (code === 's' ? [{ col, row }] : [])))
   // Everything is placed on a diagonal, so nearer ground hides what is behind it.
   const things = [
+    ...stairs.map(({ col, row }) => ({
+      diagonal: (col + row + 2) * CUT - 2,
+      order: (col + row) * 8,
+      runs: () => move(renderModel(STAIRS), standing(col * 8, row * 8)),
+    })),
     ...PROPS.map(([model, x, y]) => ({
-      // A building is drawn after the nearest tile it stands on; anything small, after its own.
-      diagonal:
-        model === SHOP
-          ? Math.floor((x + 15) / 8) + Math.floor((y + 15) / 8)
-          : Math.floor((x + Math.min(model.to[0], 8) / 2) / 8) + Math.floor((y + Math.min(model.to[1], 8) / 2) / 8),
+      diagonal: diagonalOf(x, y, model === SHOP ? [15, 15] : [3, 3]),
       order: x + y,
       runs: () => move(renderModel(model), standing(x, y)),
     })),
     ...AGENTS.map(([model, x, y]) => ({
-      diagonal: Math.floor(x / 8) + Math.floor(y / 8),
+      diagonal: diagonalOf(x, y, [4, 4]),
       order: x + y,
       runs: () => {
         const foot = standing(x, y)
@@ -140,13 +158,16 @@ export function highlandRuns(): Run[] {
   ].sort((a, b) => a.order - b.order)
 
   let runs: Run[] = []
-  const cols = GROUNDS[0]?.length ?? 0
-  for (let sum = 0; sum < cols + GROUNDS.length - 1; sum++) {
-    for (let col = 0; col < cols; col++) {
+  const cols = (GROUNDS[0]?.length ?? 0) * CUT
+  const rows = GROUNDS.length * CUT
+  // The margin covers borders that wander outside the map.
+  const margin = CUT
+  for (let sum = -margin * 2; sum < cols + rows + margin * 2; sum++) {
+    for (let col = -margin; col < cols + margin; col++) {
       const row = sum - col
-      const x = ORIGIN.x + (col - row) * 16
-      const y = ORIGIN.y + sum * 8
-      runs = runs.concat(tileRuns(cellAt, col, row, x, y))
+      const x = ORIGIN.x + (col - row) * (16 / CUT)
+      const y = ORIGIN.y + sum * (8 / CUT)
+      runs = runs.concat(cellRuns(ground, col, row, x, y))
     }
     for (const thing of things) if (thing.diagonal === sum) runs = runs.concat(thing.runs())
   }

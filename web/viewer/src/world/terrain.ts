@@ -4,11 +4,15 @@
  */
 import type { Slot } from '../art/palette'
 import type { Run } from '../art/pixels'
-import { type Model, renderModel } from '../art/solid'
-import { random } from './noise'
+import type { Model } from '../art/solid'
+import { noise, random } from './noise'
 
 /** Pixels per level: a full cube on 32×16 tiles. */
 export const STEP = 16
+/** Each tile is drawn as CUT×CUT cells, so edges needn't follow the tile grid. */
+export const CUT = 4
+const WIDE = 32 / CUT
+const TALL = WIDE / 2
 
 export type Ground = 'grass' | 'path' | 'rock' | 'water' | 'stairs'
 
@@ -63,14 +67,35 @@ function face(cell: Cell, lit: boolean, x: number, d: number, height: number): S
   return lit ? 'stone' : 'stoneDark'
 }
 
-const STAIRS: Model = {
+/** One tile's worth of steps, climbing towards the back right. */
+export const STAIRS: Model = {
   from: [0, 0, 0],
   to: [8, 8, 8],
   at: (_x, y, z) => (z < 8 - 2 * Math.floor(y / 2) ? { top: 'cream', left: 'stone', right: 'stoneDark' } : null),
 }
 
-/** One tile whose top vertex is at (x, y) on screen for level 0. */
-export function tileRuns(map: HeightMap, col: number, row: number, x: number, y: number): Run[] {
+/**
+ * A map at cell resolution whose borders wander off the tile grid. Stairs and
+ * their surroundings MUST stay square, or the steps won't meet the ground.
+ */
+export function organic(map: HeightMap, seed: number): HeightMap {
+  const square = (col: number, row: number) =>
+    [-1, 0, 1].some((dc) => [-1, 0, 1].some((dr) => map(col + dc, row + dr)?.ground === 'stairs'))
+  return (col, row) => {
+    const tile = [Math.floor(col / CUT), Math.floor(row / CUT)] as const
+    if (square(...tile)) return map(...tile)
+    const dx = Math.round((noise(seed, col / 4, row / 4) - 0.5) * 6)
+    const dy = Math.round((noise(seed + 5, col / 4, row / 4) - 0.5) * 6)
+    const bent = map(Math.floor((col + dx) / CUT), Math.floor((row + dy) / CUT))
+    // A path keeps its straight edges except where it meets a change of height.
+    const straight = map(...tile)
+    const path = straight?.ground === 'path' || bent?.ground === 'path'
+    return path && straight?.level === bent?.level ? straight : bent
+  }
+}
+
+/** One cell whose top vertex is at (x, y) on screen for level 0. */
+export function cellRuns(map: HeightMap, col: number, row: number, x: number, y: number): Run[] {
   const cell = map(col, row)
   if (!cell) return []
   const runs: Run[] = []
@@ -80,17 +105,17 @@ export function tileRuns(map: HeightMap, col: number, row: number, x: number, y:
   const backRight = map(col, row - 1)
   const frontLeft = map(col, row + 1)
   const frontRight = map(col + 1, row)
-  const underside = 22 + Math.floor(random(14, col, row) * 22)
+  const underside = 22 + Math.floor(random(14, Math.floor(col / CUT), Math.floor(row / CUT)) * 22)
 
-  for (let i = 0; i < 32; i++) {
-    const px = x - 16 + i
-    const lit = i < 16
-    const edge = Math.ceil((14 - Math.min(i, 31 - i)) / 2)
+  for (let i = 0; i < WIDE; i++) {
+    const px = x - WIDE / 2 + i
+    const lit = i < WIDE / 2
+    const edge = Math.ceil((TALL - 2 - Math.min(i, WIDE - 1 - i)) / 2)
     const back = lit ? backLeft : backRight
     const higher = back !== undefined && back.level > cell.level
     const lower = back === undefined || back.level < cell.level
 
-    for (let j = edge; j <= 15 - edge; j++) {
+    for (let j = edge; j <= TALL - 1 - edge; j++) {
       const speck = random(15, px, top + j) < 0.07
       let slot: Slot = speck ? surface.speck : surface.top
       if (lower && j === edge && cell.ground !== 'water') slot = surface.rim
@@ -110,12 +135,8 @@ export function tileRuns(map: HeightMap, col: number, row: number, x: number, y:
       // Water off the island's edge thins into spray.
       if (!front && cell.ground === 'water' && d > depth - 12 && random(17, px, d) < 0.5) continue
       if (!front && d === depth && cell.ground !== 'water') slot = 'ink'
-      runs.push({ x: px, y: top + 15 - edge + d, w: 1, slot })
+      runs.push({ x: px, y: top + TALL - 1 - edge + d, w: 1, slot })
     }
-  }
-
-  if (cell.ground === 'stairs') {
-    for (const run of renderModel(STAIRS)) runs.push({ ...run, x: run.x + x, y: run.y + top })
   }
   return runs
 }

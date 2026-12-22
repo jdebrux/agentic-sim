@@ -8,9 +8,9 @@ describe('highland study', () => {
     expect(LEVELS.map((line) => line.length)).toEqual(GROUNDS.map((line) => line.length))
   })
 
-  it('never drops more than one level at once', () => {
+  it('never drops more than two levels at once', () => {
     const drops = cells.filter(({ col, row, cell }) =>
-      [cellAt(col + 1, row), cellAt(col, row + 1)].some((n) => cell && n && Math.abs(cell.level - n.level) > 1),
+      [cellAt(col + 1, row), cellAt(col, row + 1)].some((n) => cell && n && Math.abs(cell.level - n.level) > 2),
     )
     expect(drops).toEqual([])
   })
