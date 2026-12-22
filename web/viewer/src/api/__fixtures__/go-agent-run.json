@@ -1,10 +1,10 @@
 [
   {
     "seq": 1,
-    "id": "evt-run_start-1797940736446382000",
+    "id": "evt-run_start-1797961002937439000",
     "world_id": "world-1",
     "tick": 0,
-    "timestamp": "2026-12-22T11:58:56.446384Z",
+    "timestamp": "2026-12-22T17:36:42.937441Z",
     "type": "run_start",
     "actor_id": "",
     "payload": {
@@ -16,6 +16,7 @@
           "goals": [],
           "id": "a",
           "location": "loc_default",
+          "model": "anthropic/claude",
           "name": "A",
           "traits": {
             "curiosity": 0,
@@ -29,6 +30,7 @@
           "goals": [],
           "id": "b",
           "location": "loc_default",
+          "model": "openai/gpt",
           "name": "B",
           "traits": {
             "curiosity": 0,
@@ -59,10 +61,10 @@
   },
   {
     "seq": 2,
-    "id": "evt-tick-0-1797940736446390000",
+    "id": "evt-tick-0-1797961002937447000",
     "world_id": "world-1",
     "tick": 0,
-    "timestamp": "2026-12-22T11:58:56.446391Z",
+    "timestamp": "2026-12-22T17:36:42.937448Z",
     "type": "tick",
     "actor_id": "",
     "payload": {
@@ -107,10 +109,10 @@
   },
   {
     "seq": 3,
-    "id": "evt-0-1797940736549604000",
+    "id": "evt-0-1797961003039336000",
     "world_id": "world-1",
     "tick": 0,
-    "timestamp": "2026-12-22T11:58:56.549615Z",
+    "timestamp": "2026-12-22T17:36:43.039337Z",
     "type": "move",
     "actor_id": "a",
     "payload": {
@@ -126,10 +128,10 @@
   },
   {
     "seq": 4,
-    "id": "evt-0-1797940736549836000",
+    "id": "evt-0-1797961003039407000",
     "world_id": "world-1",
     "tick": 0,
-    "timestamp": "2026-12-22T11:58:56.549837Z",
+    "timestamp": "2026-12-22T17:36:43.039408Z",
     "type": "move",
     "actor_id": "b",
     "payload": {
@@ -145,10 +147,10 @@
   },
   {
     "seq": 5,
-    "id": "evt-tick-1-1797940736549881000",
+    "id": "evt-tick-1-1797961003039421000",
     "world_id": "world-1",
     "tick": 1,
-    "timestamp": "2026-12-22T11:58:56.549882Z",
+    "timestamp": "2026-12-22T17:36:43.039422Z",
     "type": "tick",
     "actor_id": "",
     "payload": {
@@ -193,10 +195,10 @@
   },
   {
     "seq": 6,
-    "id": "evt-1-1797940736648902000",
+    "id": "evt-1-1797961003138605000",
     "world_id": "world-1",
     "tick": 1,
-    "timestamp": "2026-12-22T11:58:56.648906Z",
+    "timestamp": "2026-12-22T17:36:43.138606Z",
     "type": "trade",
     "actor_id": "a",
     "target_id": "b",
@@ -216,10 +218,10 @@
   },
   {
     "seq": 7,
-    "id": "evt-1-1797940736648975000",
+    "id": "evt-1-1797961003138629000",
     "world_id": "world-1",
     "tick": 1,
-    "timestamp": "2026-12-22T11:58:56.648976Z",
+    "timestamp": "2026-12-22T17:36:43.13863Z",
     "type": "trade",
     "actor_id": "b",
     "target_id": "a",
@@ -239,10 +241,10 @@
   },
   {
     "seq": 8,
-    "id": "evt-tick-2-1797940736649012000",
+    "id": "evt-tick-2-1797961003138642000",
     "world_id": "world-1",
     "tick": 2,
-    "timestamp": "2026-12-22T11:58:56.649013Z",
+    "timestamp": "2026-12-22T17:36:43.138642Z",
     "type": "tick",
     "actor_id": "",
     "payload": {
@@ -287,10 +289,10 @@
   },
   {
     "seq": 9,
-    "id": "evt-2-1797940736748873000",
+    "id": "evt-2-1797961003239020000",
     "world_id": "world-1",
     "tick": 2,
-    "timestamp": "2026-12-22T11:58:56.748876Z",
+    "timestamp": "2026-12-22T17:36:43.239028Z",
     "type": "trade",
     "actor_id": "a",
     "target_id": "b",
@@ -310,10 +312,10 @@
   },
   {
     "seq": 10,
-    "id": "evt-2-1797940736748939000",
+    "id": "evt-2-1797961003239114000",
     "world_id": "world-1",
     "tick": 2,
-    "timestamp": "2026-12-22T11:58:56.74894Z",
+    "timestamp": "2026-12-22T17:36:43.239129Z",
     "type": "trade",
     "actor_id": "b",
     "target_id": "a",
@@ -333,10 +335,10 @@
   },
   {
     "seq": 11,
-    "id": "evt-tick-3-1797940736748982000",
+    "id": "evt-tick-3-1797961003239159000",
     "world_id": "world-1",
     "tick": 3,
-    "timestamp": "2026-12-22T11:58:56.748984Z",
+    "timestamp": "2026-12-22T17:36:43.239159Z",
     "type": "tick",
     "actor_id": "",
     "payload": {
@@ -381,10 +383,10 @@
   },
   {
     "seq": 12,
-    "id": "evt-3-1797940736850340000",
+    "id": "evt-3-1797961003339175000",
     "world_id": "world-1",
     "tick": 3,
-    "timestamp": "2026-12-22T11:58:56.850343Z",
+    "timestamp": "2026-12-22T17:36:43.339177Z",
     "type": "trade",
     "actor_id": "a",
     "target_id": "b",
@@ -404,10 +406,10 @@
   },
   {
     "seq": 13,
-    "id": "evt-3-1797940736850424000",
+    "id": "evt-3-1797961003339206000",
     "world_id": "world-1",
     "tick": 3,
-    "timestamp": "2026-12-22T11:58:56.850425Z",
+    "timestamp": "2026-12-22T17:36:43.339206Z",
     "type": "trade",
     "actor_id": "b",
     "target_id": "a",
@@ -427,10 +429,10 @@
   },
   {
     "seq": 14,
-    "id": "evt-tick-4-1797940736850459000",
+    "id": "evt-tick-4-1797961003339225000",
     "world_id": "world-1",
     "tick": 4,
-    "timestamp": "2026-12-22T11:58:56.85046Z",
+    "timestamp": "2026-12-22T17:36:43.339225Z",
     "type": "tick",
     "actor_id": "",
     "payload": {
@@ -475,10 +477,10 @@
   },
   {
     "seq": 15,
-    "id": "evt-4-1797940736948558000",
+    "id": "evt-4-1797961003439156000",
     "world_id": "world-1",
     "tick": 4,
-    "timestamp": "2026-12-22T11:58:56.948562Z",
+    "timestamp": "2026-12-22T17:36:43.439157Z",
     "type": "trade",
     "actor_id": "a",
     "target_id": "b",
@@ -498,10 +500,10 @@
   },
   {
     "seq": 16,
-    "id": "evt-4-1797940736948618000",
+    "id": "evt-4-1797961003439181000",
     "world_id": "world-1",
     "tick": 4,
-    "timestamp": "2026-12-22T11:58:56.948619Z",
+    "timestamp": "2026-12-22T17:36:43.439181Z",
     "type": "trade",
     "actor_id": "b",
     "target_id": "a",
@@ -521,10 +523,10 @@
   },
   {
     "seq": 17,
-    "id": "evt-tick-5-1797940736948654000",
+    "id": "evt-tick-5-1797961003439192000",
     "world_id": "world-1",
     "tick": 5,
-    "timestamp": "2026-12-22T11:58:56.948655Z",
+    "timestamp": "2026-12-22T17:36:43.439192Z",
     "type": "tick",
     "actor_id": "",
     "payload": {
@@ -569,10 +571,10 @@
   },
   {
     "seq": 18,
-    "id": "evt-5-1797940737050172000",
+    "id": "evt-5-1797961003539709000",
     "world_id": "world-1",
     "tick": 5,
-    "timestamp": "2026-12-22T11:58:57.050178Z",
+    "timestamp": "2026-12-22T17:36:43.539711Z",
     "type": "trade",
     "actor_id": "a",
     "target_id": "b",
@@ -592,10 +594,10 @@
   },
   {
     "seq": 19,
-    "id": "evt-5-1797940737050263000",
+    "id": "evt-5-1797961003539737000",
     "world_id": "world-1",
     "tick": 5,
-    "timestamp": "2026-12-22T11:58:57.050265Z",
+    "timestamp": "2026-12-22T17:36:43.539737Z",
     "type": "trade",
     "actor_id": "b",
     "target_id": "a",
@@ -615,10 +617,10 @@
   },
   {
     "seq": 20,
-    "id": "evt-tick-6-1797940737050304000",
+    "id": "evt-tick-6-1797961003539749000",
     "world_id": "world-1",
     "tick": 6,
-    "timestamp": "2026-12-22T11:58:57.050305Z",
+    "timestamp": "2026-12-22T17:36:43.539749Z",
     "type": "tick",
     "actor_id": "",
     "payload": {
@@ -663,10 +665,10 @@
   },
   {
     "seq": 21,
-    "id": "evt-run_end-1797940737097560000",
+    "id": "evt-run_end-1797961003588531000",
     "world_id": "world-1",
     "tick": 6,
-    "timestamp": "2026-12-22T11:58:57.097568Z",
+    "timestamp": "2026-12-22T17:36:43.588534Z",
     "type": "run_end",
     "actor_id": "",
     "payload": {

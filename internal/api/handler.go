@@ -64,6 +64,7 @@ type agentDefinition struct {
 	Credits      int              `json:"credits"`
 	AgentCardURL string           `json:"agent_card_url,omitempty"`
 	AgentCard    *world.AgentCard `json:"agent_card,omitempty"`
+	Model        string           `json:"model,omitempty"`
 }
 
 type locationDefinition struct {
@@ -178,6 +179,7 @@ func (h *Handler) simulateStart(w http.ResponseWriter, r *http.Request) {
 				Energy:       a.Energy,
 				Credits:      a.Credits,
 				AgentCardURL: a.AgentCardURL,
+				Model:        a.Model,
 			}
 		}
 	}

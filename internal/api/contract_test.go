@@ -29,8 +29,8 @@ func TestEventContract(t *testing.T) {
 		DurationMs: 650,
 		TickMs:     100,
 		Agents: []agentBody{
-			{ID: "a", Name: "A", Location: "loc_default", Energy: 100, Credits: 10, AgentCardURL: startAgentServer(t)},
-			{ID: "b", Name: "B", Location: "loc_default", Energy: 100, Credits: 10, AgentCardURL: startAgentServer(t)},
+			{ID: "a", Name: "A", Location: "loc_default", Energy: 100, Credits: 10, AgentCardURL: startAgentServer(t), Model: "anthropic/claude"},
+			{ID: "b", Name: "B", Location: "loc_default", Energy: 100, Credits: 10, AgentCardURL: startAgentServer(t), Model: "openai/gpt"},
 		},
 	})
 	if err != nil {

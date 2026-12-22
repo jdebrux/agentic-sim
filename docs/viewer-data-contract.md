@@ -34,13 +34,16 @@ one JSON document.
 
 | `type` | `payload` |
 |---|---|
-| `run_start` | `tick_ms`, `duration_ms`, `locations[]`, `agents[]` (with `traits`, `goals`, `connected`) |
+| `run_start` | `tick_ms`, `duration_ms`, `locations[]`, `agents[]` (with `traits`, `goals`, `connected`, and `model` if one was declared) |
 | `tick` | `snapshot`: `timestep`, `agents[]`, `locations[]` |
 | `run_end` | `reason`: `completed` or `cancelled` (the run was deleted) |
 | anything else | An action: `message`, `reason`, `location`, `energy_*`, `error`, trade credits |
 
 `run_start` is always first and `run_end` always last. An agent with
 `connected: false` could not be reached: it is in the world but never acts.
+
+`model` is the optional string sent with the agent in `POST /simulate`, such as
+`anthropic/claude`. It only chooses how the agent looks: nothing verifies it.
 
 ## Ticks
 

@@ -211,7 +211,7 @@ func (m *InMemoryManager) Start(ctx context.Context, cfg EngineConfig, duration 
 		engine.RunID = id
 		engine.OnEvent = rec.addEvent
 		engine.Clients = m.connectAgents(runCtx, cfg)
-		rec.addEvent(runStartEvent(engine, duration))
+		rec.addEvent(runStartEvent(engine, cfg.Agents, duration))
 		engine.Run(runCtx, duration)
 
 		reason := world.RunEndCompleted
@@ -241,7 +241,11 @@ func (m *InMemoryManager) Start(ctx context.Context, cfg EngineConfig, duration 
 
 // runStartEvent describes a run's fixed parameters and cast, so observers
 // don't have to know what was in the POST /simulate body.
-func runStartEvent(e *Engine, duration time.Duration) world.Event {
+func runStartEvent(e *Engine, agents []AgentRegistration, duration time.Duration) world.Event {
+	models := make(map[string]string, len(agents))
+	for _, a := range agents {
+		models[a.ID] = a.Model
+	}
 	connected := make(map[string]bool, len(e.Clients))
 	for _, c := range e.Clients {
 		connected[c.GetID()] = true
@@ -250,7 +254,7 @@ func runStartEvent(e *Engine, duration time.Duration) world.Event {
 		"tick_ms":     e.Tick.Milliseconds(),
 		"duration_ms": duration.Milliseconds(),
 		"locations":   world.Snapshot(e.World).Locations,
-		"agents":      world.Profiles(e.World, connected),
+		"agents":      world.Profiles(e.World, connected, models),
 	})
 }
 

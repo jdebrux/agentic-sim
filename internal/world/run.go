@@ -31,11 +31,13 @@ type AgentProfile struct {
 	// Connected is false if the agent couldn't be reached: it stays in the
 	// world but never acts.
 	Connected bool `json:"connected"`
+	// Model is the caller's declared model name, if any.
+	Model string `json:"model,omitempty"`
 }
 
 // Profiles deep-copies the world's agents, sorted by ID. connected lists the
-// IDs of agents that have a live client.
-func Profiles(w *World, connected map[string]bool) []AgentProfile {
+// IDs of agents that have a live client, and models maps IDs to declared models.
+func Profiles(w *World, connected map[string]bool, models map[string]string) []AgentProfile {
 	out := make([]AgentProfile, 0, len(w.Agents))
 	for _, a := range w.Agents {
 		out = append(out, AgentProfile{
@@ -47,6 +49,7 @@ func Profiles(w *World, connected map[string]bool) []AgentProfile {
 			Energy:    a.Energy,
 			Credits:   a.Credits,
 			Connected: connected[a.ID],
+			Model:     models[a.ID],
 		})
 	}
 	slices.SortFunc(out, func(a, b AgentProfile) int { return cmp.Compare(a.ID, b.ID) })

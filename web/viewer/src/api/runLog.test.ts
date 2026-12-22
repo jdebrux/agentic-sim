@@ -39,6 +39,7 @@ describe('applyEvents', () => {
       ['a', true],
       ['b', true],
     ])
+    expect(full.info?.agents.map((a) => a.model)).toEqual(['anthropic/claude', 'openai/gpt'])
   })
 
   it('gives the same log whether events arrive one at a time or all at once', () => {

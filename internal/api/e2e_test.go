@@ -273,6 +273,7 @@ type agentBody struct {
 	Energy       int    `json:"energy"`
 	Credits      int    `json:"credits"`
 	AgentCardURL string `json:"agent_card_url"`
+	Model        string `json:"model,omitempty"`
 }
 
 type simulateResponseBody struct {

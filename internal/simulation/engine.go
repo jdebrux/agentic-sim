@@ -33,6 +33,9 @@ type AgentRegistration struct {
 	Energy       int          `json:"energy"`
 	Credits      int          `json:"credits"`
 	AgentCardURL string       `json:"agent_card_url,omitempty"`
+	// Model is what the caller says is behind the agent. It is only reported to
+	// observers: nothing checks it, and agents never see it.
+	Model string `json:"model,omitempty"`
 }
 
 // Engine manages the simulation lifecycle.
