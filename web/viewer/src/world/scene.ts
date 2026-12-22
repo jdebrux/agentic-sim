@@ -6,21 +6,22 @@ import { PARK, PARK_PROPS, PLAZA, PLAZA_PROPS, type Placement } from '../art/lay
 import { ITEMS, LAMPS, lightPool, MARKET_ORIGIN, TERRAIN } from '../art/market'
 import { BUSH, LAMP_POST, TREE_MODEL } from '../art/marketModels'
 import { PALETTES, type Palette } from '../art/palette'
-import { blockRuns, colourOf, ELEVATION, MATERIALS, type Material, type Run } from '../art/pixels'
+import { colourOf, type Run } from '../art/pixels'
 import { type Model, renderModel } from '../art/solid'
 import { BLOSSOM_TREE } from '../art/worldModels'
 import {
   type Decoration,
   generateWorld,
   type Kind,
+  LANDMARK_LEVEL,
   type Landmark,
-  type Tile,
+  SIZE as TILES,
   tileAt,
   WORLD_TILES,
   type World,
 } from './generate'
 import { PINE, ROCK, WILDFLOWERS } from './natureModels'
-import { random } from './noise'
+import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP } from './terrain'
 
 export type Mode = 'day' | 'night'
 
@@ -53,25 +54,27 @@ export interface Scene {
 }
 
 const CHUNK = 8
-const HEADROOM = 96
-const SIZE = { width: WORLD_TILES * 32, height: WORLD_TILES * 16 + HEADROOM + 56 }
+const HEADROOM = 128
+export const MIDDLE = WORLD_TILES * 16
+const SIZE = { width: WORLD_TILES * 32, height: WORLD_TILES * 16 + HEADROOM + 64 }
 
-/** Screen position of a world voxel; level 1 is ordinary land. */
-const point = (x: number, y: number, level = 1) => ({
-  x: WORLD_TILES * 16 + (x - y) * 2,
-  y: HEADROOM + x + y - level * ELEVATION,
+/** Screen position of a world voxel on ground of the given level. */
+export const point = (x: number, y: number, level: number) => ({
+  x: MIDDLE + (x - y) * 2,
+  y: HEADROOM + x + y - level * STEP,
 })
 
-const GROUND: Record<Exclude<Kind, 'void' | 'bridge'>, Material> = {
-  water: MATERIALS.water,
-  shore: { top: 'cream', speck: 'stoneLit', left: 'earth', right: 'earthDark' },
-  meadow: MATERIALS.grass,
-  forest: { top: 'grassDark', speck: 'grass', left: 'earth', right: 'earthDark' },
-  grove: { top: 'grass', speck: 'blossom', left: 'earth', right: 'earthDark' },
-  hill: { top: 'grassLit', speck: 'grass', left: 'stone', right: 'stoneDark' },
-  peak: { top: 'stoneLit', speck: 'stone', left: 'stone', right: 'stoneDark' },
-  cobble: MATERIALS.cobble,
-  road: MATERIALS.path,
+const GROUNDS: Record<Exclude<Kind, 'void'>, Ground> = {
+  water: 'water',
+  meadow: 'grass',
+  forest: 'forest',
+  grove: 'grove',
+  rock: 'rock',
+  cobble: 'rock',
+  road: 'path',
+  bridge: 'path',
+  // The flight itself is a sprite standing on a path.
+  stairs: 'path',
 }
 
 /** Draws runs into an image cropped to what they cover. `x` and `y` are its top-left corner. */
@@ -103,24 +106,39 @@ function bakeRuns(runs: readonly Run[], palette: Palette): Picture {
   return { image, x: left, y: top }
 }
 
-function groundRunsFor(world: World, col: number, row: number): Run[] {
-  const tile = tileAt(world, col, row)
-  if (tile.kind === 'void') return []
-  const onEdge = tileAt(world, col + 1, row).kind === 'void' || tileAt(world, col, row + 1).kind === 'void'
-  // A ragged underside makes the island read as torn out of the earth.
-  const thickness = onEdge ? 22 + Math.floor(random(world.seed, col, row) * 16) : 14
-  const level = tile.kind === 'water' || tile.kind === 'bridge' ? 0 : 1
-  const top = point(col * 8, row * 8, level)
-  const material = tile.kind === 'bridge' ? MATERIALS.water : GROUND[tile.kind]
-  const runs = blockRuns(material, top.x - 16, top.y, thickness + level * ELEVATION)
+/** The world's tiles as the terrain renderer wants them: cells with bent borders. */
+function terrainOf(world: World) {
+  // The renderer cuts the outline, so it needs ground everywhere: a tile past
+  // the edge borrows from the nearest one towards the middle. A gap here would
+  // show as a slot of sky through the island.
+  const towards = (v: number) => v + Math.sign(Math.floor(WORLD_TILES / 2) - v)
+  const cellAt = (col: number, row: number): Cell | undefined => {
+    const { kind, level } = tileAt(world, col, row)
+    return kind === 'void' ? cellAt(towards(col), towards(row)) : { ground: GROUNDS[kind], level }
+  }
+  // Landmarks, roads and stairs keep straight edges.
+  const straight = (col: number, row: number) => {
+    const { kind } = tileAt(world, col, row)
+    return world.built.has(row * WORLD_TILES + col) || kind === 'stairs' || kind === 'road'
+  }
+  const map = organic(cellAt, TILES, world.seed, straight)
 
-  if (onEdge && level === 0 && (col + row) % 3 !== 0) {
-    for (const dx of [4, 9, 22, 27]) {
-      const edge = top.y + 8 + Math.floor(Math.min(dx, 31 - dx) / 2)
-      for (let d = 1; d < thickness + 8; d++) runs.push({ x: top.x - 16 + dx, y: edge + d, w: 1, slot: 'waterLit' })
+  return (col: number, row: number) => {
+    const x = MIDDLE + (col - row) * (16 / CUT)
+    const y = HEADROOM + (col + row) * (8 / CUT)
+    return cellRuns(map, col, row, x, y, MIDDLE)
+  }
+}
+
+/** Runs for a square block of cells, far to near. */
+function blockOfCells(draw: (col: number, row: number) => Run[], col: number, row: number, size: number): Run[] {
+  let runs: Run[] = []
+  for (let sum = 0; sum < size * 2 - 1; sum++) {
+    for (let i = 0; i < size; i++) {
+      const j = sum - i
+      if (j >= 0 && j < size) runs = runs.concat(draw(col + i, row + j))
     }
   }
-  if (tile.kind === 'bridge') runs.push(...blockRuns(MATERIALS.deck, top.x - 16, top.y - ELEVATION, 3))
   return runs
 }
 
@@ -133,11 +151,12 @@ const DECORATIONS: Record<Decoration, Model> = {
   flowers: WILDFLOWERS,
 }
 
-/** Every lamp post on the island, in world voxels. */
+/** Every lamp post on the island, in world voxels, with the level it stands on. */
 function lamps({ origins }: World) {
   const within = (id: Landmark['id'], x: number, y: number) => ({
     x: origins[id].col * 8 + x,
     y: origins[id].row * 8 + y,
+    level: LANDMARK_LEVEL[id],
   })
   const posts = (id: 'plaza' | 'park', props: readonly Placement[]) =>
     props.filter(([model]) => model === LAMP_POST).map(([, x, y]) => within(id, x, y))
@@ -183,7 +202,11 @@ function walkers(world: World, palette: Palette): Scene['walkers'] {
         left -= length
       }
       const picture = frames[agent]?.[Math.floor(step / 3) % IDLE_FRAMES] as Picture
-      const foot = point(at.x, at.y)
+      const col = Math.floor(at.x / 8)
+      const row = Math.floor(at.y / 8)
+      const tile = tileAt(world, col, row)
+      const climb = tile.kind === 'stairs' ? 1 - (at.y - row * 8) / 8 : 0
+      const foot = point(at.x, at.y, tile.level + climb)
       return {
         image: picture.image,
         x: foot.x - CREATURE_BOX.width / 2 + picture.x,
@@ -199,6 +222,7 @@ export function buildScene(seed: number, mode: Mode): Scene {
   const generated = performance.now()
   const palette = PALETTES[mode]
 
+  const draw = terrainOf(world)
   const ground: Picture[] = []
   const chunks = WORLD_TILES / CHUNK
   // Far chunks first: nearer ground covers the sides of what lies behind it.
@@ -206,20 +230,14 @@ export function buildScene(seed: number, mode: Mode): Scene {
     for (let cx = 0; cx < chunks; cx++) {
       const cy = sum - cx
       if (cy < 0 || cy >= chunks) continue
-      let runs: Run[] = []
-      for (let s = 0; s < CHUNK * 2 - 1; s++) {
-        for (let i = 0; i < CHUNK; i++) {
-          const j = s - i
-          if (j >= 0 && j < CHUNK) runs = runs.concat(groundRunsFor(world, cx * CHUNK + i, cy * CHUNK + j))
-        }
-      }
+      const runs = blockOfCells(draw, cx * CHUNK * CUT, cy * CHUNK * CUT, CHUNK * CUT)
       if (runs.length > 0) ground.push(bakeRuns(runs, palette))
     }
   }
 
   if (mode === 'night') {
-    for (const { x, y } of lamps(world)) {
-      const at = point(x, y)
+    for (const { x, y, level } of lamps(world)) {
+      const at = point(x, y, level)
       ground.push(bakeRuns(lightPool(at.x, at.y), palette))
     }
   }
@@ -233,7 +251,7 @@ export function buildScene(seed: number, mode: Mode): Scene {
   }
   const put = (picture: Picture, x: number, y: number, depth: number) =>
     sprites.push({ image: picture.image, x: picture.x + x, y: picture.y + y, depth })
-  const stand = (model: Model, x: number, y: number, level = 1) => {
+  const stand = (model: Model, x: number, y: number, level: number) => {
     const at = point(x, y, level)
     put(
       baked(model, () => renderModel(model)),
@@ -243,15 +261,27 @@ export function buildScene(seed: number, mode: Mode): Scene {
     )
   }
 
-  // Raised ground stands among the props so that hills hide what is behind them.
+  // Ground that stands above what is behind it is drawn again among the props, so it hides them.
   for (let row = 0; row < WORLD_TILES; row++) {
     for (let col = 0; col < WORLD_TILES; col++) {
-      const { kind, level }: Tile = tileAt(world, col, row)
-      if (level < 2 || kind === 'void' || kind === 'bridge') continue
-      const block = baked(`${kind}-${level}`, () => blockRuns(GROUND[kind], -16, 0, (level - 1) * ELEVATION))
-      const top = point(col * 8, row * 8, level)
+      const { kind, level } = tileAt(world, col, row)
+      if (kind === 'stairs') {
+        const at = point(col * 8, row * 8, level)
+        put(
+          baked(STAIRS, () => renderModel(STAIRS)),
+          at.x,
+          at.y,
+          (col + row) * 8,
+        )
+      }
+      if (kind === 'void' || world.built.has(row * WORLD_TILES + col)) continue
+      const hides = [tileAt(world, col - 1, row), tileAt(world, col, row - 1), tileAt(world, col - 1, row - 1)].some(
+        (behind) => behind.kind !== 'void' && level - behind.level >= 0.75,
+      )
+      if (!hides) continue
+      const runs = blockOfCells(draw, col * CUT, row * CUT, CUT)
       // Behind everything on its own tile, in front of everything on the tiles behind.
-      put(block, top.x, top.y, (col + row) * 8 - 0.5)
+      if (runs.length > 0) put(bakeRuns(runs, palette), 0, 0, (col + row) * 8 - 0.5)
     }
   }
 
@@ -269,13 +299,16 @@ export function buildScene(seed: number, mode: Mode): Scene {
 
   const furnish = (id: 'plaza' | 'park', props: readonly Placement[]) => {
     const { col, row } = world.origins[id]
-    for (const [model, x, y, level] of props) stand(model, col * 8 + x, row * 8 + y, level)
+    // A prop's level 0 is the landmark's water, half a level down.
+    for (const [model, x, y, high = 1] of props) {
+      stand(model, col * 8 + x, row * 8 + y, LANDMARK_LEVEL[id] - (1 - high) / 2)
+    }
   }
   furnish('plaza', PLAZA_PROPS)
   furnish('park', PARK_PROPS)
 
   const market = world.origins.market
-  const origin = point(market.col * 8, market.row * 8, 0)
+  const origin = point(market.col * 8, market.row * 8, LANDMARK_LEVEL.market - 0.5)
   for (const item of ITEMS) {
     const picture = bakeRuns(item.runs(0), palette)
     put(picture, origin.x - MARKET_ORIGIN.x, origin.y - MARKET_ORIGIN.y, item.depth + (market.col + market.row) * 8)

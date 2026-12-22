@@ -160,11 +160,10 @@ export function highlandRuns(): Run[] {
   let runs: Run[] = []
   const cols = (GROUNDS[0]?.length ?? 0) * CUT
   const rows = GROUNDS.length * CUT
-  // The margin covers borders that wander outside the map.
-  const margin = CUT
-  for (let sum = -margin * 2; sum < cols + rows + margin * 2; sum++) {
-    for (let col = -margin; col < cols + margin; col++) {
+  for (let sum = 0; sum < cols + rows - 1; sum++) {
+    for (let col = 0; col < cols; col++) {
       const row = sum - col
+      if (row < 0 || row >= rows) continue
       const x = ORIGIN.x + (col - row) * (16 / CUT)
       const y = ORIGIN.y + sum * (8 / CUT)
       runs = runs.concat(cellRuns(ground, col, row, x, y, ORIGIN.x + (cols - rows) * (8 / CUT)))

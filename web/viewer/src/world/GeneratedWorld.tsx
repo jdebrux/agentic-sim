@@ -3,7 +3,8 @@ import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { PALETTES } from '../art/palette'
 import { useStep } from '../art/useStep'
 import { PixelStage } from '../pixi/PixelStage'
-import { buildScene, type Mode, type Picture, type Scene } from './scene'
+import { LANDMARK_LEVEL } from './generate'
+import { buildScene, type Mode, type Picture, point, type Scene } from './scene'
 
 export const VIEW = { width: 640, height: 360 } as const
 const STRIDE = 40
@@ -39,7 +40,8 @@ function useScene(seed: number, mode: Mode) {
 
 function startingCamera({ world }: Scene) {
   const { col, row } = world.origins.plaza
-  return { x: 640 + (col - row) * 16 - VIEW.width / 2, y: 96 + (col + row) * 8 + 32 - VIEW.height / 2 }
+  const middle = point(col * 8 + 32, row * 8 + 32, LANDMARK_LEVEL.plaza)
+  return { x: middle.x - VIEW.width / 2, y: middle.y - VIEW.height / 2 }
 }
 
 const clamp = (value: number, max: number) => Math.round(Math.max(0, Math.min(max, value)))

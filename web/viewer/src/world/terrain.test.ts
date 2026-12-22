@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellAt, GROUNDS, HIGHLAND_SIZE, highlandRuns, LEVELS } from './highland'
+import { CUT, organic } from './terrain'
 
 const cells = GROUNDS.flatMap((line, row) => [...line].map((_, col) => ({ col, row, cell: cellAt(col, row) })))
 
@@ -35,5 +36,15 @@ describe('highland study', () => {
       (r) => r.x < 0 || r.x + r.w > HIGHLAND_SIZE.width || r.y < 0 || r.y >= HIGHLAND_SIZE.height,
     )
     expect(outside.slice(0, 5)).toEqual([])
+  })
+})
+
+describe('organic', () => {
+  it('has no cells past the map, where they would never be drawn', () => {
+    const map = organic(() => ({ ground: 'grass', level: 1 }), { cols: 4, rows: 4 }, 1)
+    const outside = [-1, 4 * CUT].flatMap((edge) =>
+      Array.from({ length: 4 * CUT }, (_, i) => [map(edge, i), map(i, edge)]).flat(),
+    )
+    expect(outside.filter(Boolean)).toEqual([])
   })
 })

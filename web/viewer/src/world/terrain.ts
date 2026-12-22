@@ -14,7 +14,7 @@ export const CUT = 4
 const WIDE = 32 / CUT
 const TALL = WIDE / 2
 
-export type Ground = 'grass' | 'path' | 'rock' | 'water' | 'stairs'
+export type Ground = 'grass' | 'forest' | 'grove' | 'path' | 'rock' | 'water' | 'stairs'
 
 export interface Cell {
   ground: Ground
@@ -25,6 +25,8 @@ export type HeightMap = (col: number, row: number) => Cell | undefined
 
 const SURFACES: Record<Ground, Material> = {
   grass: MATERIALS.grass,
+  forest: { top: 'grassDark', speck: 'grass', left: 'earth', right: 'earthDark' },
+  grove: { top: 'grass', speck: 'blossom', left: 'earth', right: 'earthDark' },
   path: MATERIALS.path,
   stairs: MATERIALS.path,
   rock: MATERIALS.cobble,
@@ -47,12 +49,26 @@ export const STAIRS: Model = {
 /** How square the island is: 2 is an ellipse, higher values approach the map's rectangle. */
 const SQUARENESS = 3.2
 
+/** Whether a point, in tiles, is within the island's outline. */
+export function inside(col: number, row: number, size: { cols: number; rows: number }, seed: number): boolean {
+  const across = Math.abs((col / size.cols) * 2 - 1)
+  const down = Math.abs((row / size.rows) * 2 - 1)
+  const wobble = (noise(seed + 9, col / 3, row / 3) - 0.5) * 0.3
+  return across ** SQUARENESS + down ** SQUARENESS <= 1 + wobble
+}
+
 /**
  * A map at cell resolution. The island has one smooth, rounded outline, and the
  * borders inside it wander off the tile grid. Stairs and their surroundings
  * MUST stay square, or the steps won't meet the ground.
  */
-export function organic(map: HeightMap, size: { cols: number; rows: number }, seed: number): HeightMap {
+export function organic(
+  map: HeightMap,
+  size: { cols: number; rows: number },
+  seed: number,
+  /** Tiles that MUST keep straight borders, besides those around stairs. */
+  built: (col: number, row: number) => boolean = () => false,
+): HeightMap {
   const clamp = (v: number, length: number) => Math.max(0, Math.min(length - 1, v))
   const tile = (col: number, row: number) =>
     map(clamp(Math.floor(col / CUT), size.cols), clamp(Math.floor(row / CUT), size.rows))
@@ -60,13 +76,13 @@ export function organic(map: HeightMap, size: { cols: number; rows: number }, se
     [-1, 0, 1].some((dc) => [-1, 0, 1].some((dr) => tile(col + dc * CUT, row + dr * CUT)?.ground === 'stairs'))
 
   return (col, row) => {
-    const across = Math.abs(((col + 0.5) / (size.cols * CUT)) * 2 - 1)
-    const down = Math.abs(((row + 0.5) / (size.rows * CUT)) * 2 - 1)
-    const wobble = (noise(seed + 9, col / 12, row / 12) - 0.5) * 0.3
-    if (across ** SQUARENESS + down ** SQUARENESS > 1 + wobble) return undefined
+    // Nothing exists past the map: a cell that claims to, but is never drawn,
+    // would leave its neighbour without a cliff.
+    if (col < 0 || row < 0 || col >= size.cols * CUT || row >= size.rows * CUT) return undefined
+    if (!inside((col + 0.5) / CUT, (row + 0.5) / CUT, size, seed)) return undefined
 
     const straight = tile(col, row)
-    if (square(col, row)) return straight
+    if (built(Math.floor(col / CUT), Math.floor(row / CUT)) || square(col, row)) return straight
     const dx = Math.round((noise(seed, col / 4, row / 4) - 0.5) * 6)
     const dy = Math.round((noise(seed + 5, col / 4, row / 4) - 0.5) * 6)
     const bent = tile(col + dx, row + dy)

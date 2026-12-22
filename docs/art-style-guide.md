@@ -30,13 +30,20 @@ deep shadows shared by every area. At most 32 colours per mood.
 ## World layout
 
 One floating island, generated from a seed (`web/viewer/src/world/generate.ts`).
-The market, plaza and park are hand-built and stamped onto it. Noise for height
-and moisture fills the rest with meadow, forest, blossom grove, hills and water.
-Roads join the landmarks, bridging any water. The same seed MUST give the same
-world. Terrain is cleaned up so that nothing is one tile wide: no puddles, loose
-pillars or tiny hills, and high ground climbs one level at a time.
-Terrain between landmarks is scenery: the simulation knows only the three
-locations.
+The generator gives each tile a height and a ground type, and nothing else.
+`terrain.ts` draws them.
+
+- A highland at the back steps down to the front, one level (16 px) at a time.
+- The market and plaza sit on low ground. The park is one level up.
+- Roads are flat. They climb only on stairs, and only towards the back right, so
+  every flight faces the viewer.
+- A river leaves the highland, falls forward and spills off the western side.
+- Borders wander off the tile grid. Landmarks, roads and stairs stay square.
+- The island has one rounded outline.
+- Terrain keeps the flat style: solid colour, sparse dots, plain earth sides.
+
+The same seed MUST give the same world. Terrain between landmarks is scenery:
+the simulation knows only the three locations.
 
 ## Layer order, back to front
 
