@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -559,5 +560,35 @@ func TestAgentCard_MethodNotAllowed(t *testing.T) {
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("expected 405, got %d", rec.Code)
+	}
+}
+
+// TestSimulateStream_ResumesAfterLastEventID verifies a reconnecting client
+// only receives events it hasn't seen, and that an agent-supplied event type
+// containing newlines cannot inject SSE fields.
+func TestSimulateStream_ResumesAfterLastEventID(t *testing.T) {
+	live := make(chan world.Event)
+	close(live)
+	m := &stubManager{
+		subs: map[string]chan world.Event{"run": live},
+		events: map[string][]world.Event{"run": {
+			{Seq: 1, ID: "one"},
+			{Seq: 2, ID: "two", Type: "x\n\ndata: forged"},
+		}},
+	}
+	mux := http.NewServeMux()
+	newTestHandler(m).Register(mux)
+
+	req := httptest.NewRequest(http.MethodGet, "/simulate/run/stream", nil)
+	req.Header.Set("Last-Event-ID", "1")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	body := rec.Body.String()
+	if strings.Contains(body, `"one"`) || !strings.HasPrefix(body, "id: 2\ndata: {") {
+		t.Fatalf("expected only the unseen event, got %q", body)
+	}
+	if strings.Count(body, "\n\n") != 1 || strings.Contains(body, "event:") {
+		t.Fatalf("expected exactly one frame and no event field, got %q", body)
 	}
 }

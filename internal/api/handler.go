@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -342,8 +343,16 @@ func (h *Handler) simulateStream(w http.ResponseWriter, r *http.Request, id stri
 	w.Header().Set("Connection", "keep-alive")
 	w.WriteHeader(http.StatusOK)
 
+	// A reconnecting EventSource sends the last id it received; replay only
+	// what it hasn't seen. Absent or malformed means "from the start".
+	after, err := strconv.ParseInt(r.Header.Get("Last-Event-ID"), 10, 64)
+	if err != nil {
+		after = 0
+	}
 	for _, evt := range backlog {
-		writeSSEEvent(w, evt)
+		if after <= 0 || evt.Seq > after {
+			writeSSEEvent(w, evt)
+		}
 	}
 	flusher.Flush()
 
@@ -362,12 +371,15 @@ func (h *Handler) simulateStream(w http.ResponseWriter, r *http.Request, id stri
 	}
 }
 
+// writeSSEEvent writes one frame. There is deliberately no "event:" field:
+// action types come from agents unchecked, and a newline in one would let an
+// agent inject frames. The type is in the JSON, which escapes it.
 func writeSSEEvent(w http.ResponseWriter, evt world.Event) {
 	data, err := json.Marshal(evt)
 	if err != nil {
 		return
 	}
-	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", evt.Type, data)
+	fmt.Fprintf(w, "id: %d\ndata: %s\n\n", evt.Seq, data)
 }
 
 func (h *Handler) metrics(w http.ResponseWriter, r *http.Request) {

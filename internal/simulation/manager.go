@@ -21,7 +21,9 @@ type Manager interface {
 	// Subscribe registers a live listener for a run's events, returning the
 	// event history recorded so far and a channel for events from this point
 	// on — atomically, so no event is missed or duplicated between the two.
-	// The channel is closed once the run completes; call the returned
+	// The channel is closed once the run completes, or if the listener falls
+	// too far behind (resubscribe and skip events up to the last Seq seen).
+	// Call the returned
 	// unsubscribe func to stop listening early (e.g. on client disconnect).
 	Subscribe(id string) ([]world.Event, <-chan world.Event, func(), bool)
 	// List returns a status summary for every known run, sorted by ID (IDs
@@ -62,28 +64,32 @@ type runRecord struct {
 	finished bool
 }
 
-// addEvent records an event to the run's history and fans it out to any
-// live subscribers. Slow subscribers are dropped rather than blocking the
-// simulation tick loop.
+// subscriberBuffer is how many live events a subscriber may fall behind
+// before it is disconnected.
+const subscriberBuffer = 1024
+
+// addEvent numbers an event, records it in the run's history and fans it out
+// to live subscribers. A subscriber too slow to keep up is disconnected
+// rather than blocking the tick loop or silently missing events: it can
+// resubscribe and resume from the last Seq it saw.
 func (r *runRecord) addEvent(evt world.Event) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	evt.Seq = int64(len(r.events)) + 1
 	r.events = append(r.events, evt)
 	if evt.Type == world.EventTypeTick {
 		if snap, ok := evt.Payload["snapshot"].(world.WorldSnapshot); ok {
 			r.latest = &snap
 		}
 	}
-	subs := make([]chan world.Event, 0, len(r.subs))
 	for ch := range r.subs {
-		subs = append(subs, ch)
-	}
-	r.mu.Unlock()
-
-	for _, ch := range subs {
 		select {
 		case ch <- evt:
 		default:
-			slog.Warn("dropping event for slow SSE subscriber", "run", r.id)
+			slog.Warn("disconnecting slow event subscriber", "run", r.id, "seq", evt.Seq)
+			delete(r.subs, ch)
+			close(ch)
 		}
 	}
 }
@@ -117,7 +123,7 @@ func (r *runRecord) eventsSnapshot() []world.Event {
 // switching to the live channel without missing or duplicating events. If
 // the run has already finished, the returned channel is immediately closed.
 func (r *runRecord) subscribe() ([]world.Event, chan world.Event, func()) {
-	ch := make(chan world.Event, 32)
+	ch := make(chan world.Event, subscriberBuffer)
 
 	r.mu.Lock()
 	backlog := make([]world.Event, len(r.events))

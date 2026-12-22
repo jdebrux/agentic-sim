@@ -257,3 +257,30 @@ func TestManagerShutdownTimesOutOnLongRun(t *testing.T) {
 		t.Fatalf("expected Shutdown to time out waiting for a 5s run")
 	}
 }
+
+// TestRunRecordSequencesAndDisconnectsSlowSubscribers verifies events are
+// numbered from 1, and that a subscriber that stops reading is closed rather
+// than left with a silent gap in the middle of its stream.
+func TestRunRecordSequencesAndDisconnectsSlowSubscribers(t *testing.T) {
+	rec := &runRecord{id: "r"}
+	_, live, unsubscribe := rec.subscribe()
+	defer unsubscribe()
+
+	for range subscriberBuffer + 5 {
+		rec.addEvent(world.Event{Type: world.EventTypeTick})
+	}
+
+	var want int64 = 1
+	for evt := range live { // terminates only if the channel was closed
+		if evt.Seq != want {
+			t.Fatalf("expected seq %d, got %d", want, evt.Seq)
+		}
+		want++
+	}
+	if want != subscriberBuffer+1 {
+		t.Fatalf("expected an unbroken prefix of %d events, got %d", subscriberBuffer, want-1)
+	}
+	if history := rec.eventsSnapshot(); len(history) != subscriberBuffer+5 {
+		t.Fatalf("expected full history to be kept, got %d", len(history))
+	}
+}
