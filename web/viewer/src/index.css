@@ -1,0 +1,21 @@
+:root {
+  /* Backdrop behind the floating island; refined in Phase 3's style guide. */
+  --void: #14121c;
+  --text: #e8e2d4;
+
+  color-scheme: dark;
+  background: var(--void);
+  color: var(--text);
+  font:
+    14px / 1.4 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}

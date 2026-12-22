@@ -22,3 +22,9 @@ out
 # Tests output
 coverage.*
 *.coverprofile
+
+# Viewer: dependencies and build output are produced inside the image
+web/viewer/node_modules
+web/viewer/dist
+web/viewer/storybook-static
+web/viewer/.vitest

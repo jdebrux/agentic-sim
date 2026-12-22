@@ -1,0 +1,95 @@
+import './setup'
+import { Application } from '@pixi/react'
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { integerScale } from './integerScale'
+import { useDevicePixelRatio } from './useDevicePixelRatio'
+import './PixelStage.css'
+
+export interface PixelStageProps {
+  /** Render-buffer size in logical (art) pixels. */
+  logicalWidth: number
+  logicalHeight: number
+  /** Device pixels per logical pixel. Omit to fit the largest integer scale into the parent. */
+  scale?: number
+  /** Clear colour of the buffer, e.g. 0x14121c. */
+  background?: number
+  /** Accessible description of what the canvas shows. */
+  label: string
+  children?: ReactNode
+}
+
+/**
+ * The pixel-perfect canvas harness every world view renders into.
+ *
+ * Pixi draws into a small logical-resolution buffer (resolution 1, no
+ * antialiasing, rounded positions), and the browser upscales that canvas by
+ * an exact integer number of device pixels with `image-rendering: pixelated`.
+ * Every art pixel therefore lands on an N×N block of identical device pixels:
+ * no blending, no shimmer, at any devicePixelRatio.
+ */
+export function PixelStage({
+  logicalWidth,
+  logicalHeight,
+  scale,
+  background = 0x14121c,
+  label,
+  children,
+}: PixelStageProps) {
+  const frameRef = useRef<HTMLDivElement>(null)
+  const dpr = useDevicePixelRatio()
+  const [available, setAvailable] = useState<{ width: number; height: number }>()
+  const [ready, setReady] = useState(false)
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    if (!frame) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setAvailable({ width: entry.contentRect.width, height: entry.contentRect.height })
+    })
+    observer.observe(frame)
+    return () => observer.disconnect()
+  }, [])
+
+  const fit = available
+    ? integerScale({
+        availableCssWidth: available.width,
+        availableCssHeight: available.height,
+        logicalWidth,
+        logicalHeight,
+        devicePixelRatio: dpr,
+        fixedScale: scale,
+      })
+    : undefined
+
+  const style = fit
+    ? ({ '--stage-css-width': `${fit.cssWidth}px`, '--stage-css-height': `${fit.cssHeight}px` } as CSSProperties)
+    : undefined
+
+  return (
+    <div
+      ref={frameRef}
+      className="pixel-stage"
+      role="img"
+      aria-label={label}
+      data-scale={fit?.scale}
+      data-ready={ready || undefined}
+      style={style}
+    >
+      {fit && (
+        <Application
+          width={logicalWidth}
+          height={logicalHeight}
+          resolution={1}
+          autoDensity={false}
+          antialias={false}
+          roundPixels
+          background={background}
+          preference="webgl"
+          onInit={() => setReady(true)}
+        >
+          {children}
+        </Application>
+      )}
+    </div>
+  )
+}
