@@ -59,7 +59,8 @@ export default defineConfig({
       {
         extends: true,
         plugins: [storybookTest({ configDir: path.join(import.meta.dirname, '.storybook') })],
-        test: { name: 'storybook', browser: chromium() },
+        // MUST exceed the preview's asyncUtilTimeout, so a failed wait reports itself.
+        test: { name: 'storybook', browser: chromium(), testTimeout: 30_000 },
       },
     ],
   },
