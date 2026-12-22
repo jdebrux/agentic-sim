@@ -43,20 +43,6 @@ function face(material: Material, ground: Ground, lit: boolean, x: number): Slot
 const CRUST = 12
 
 const CHUNK = 20
-const COURSE = 14
-
-/** A pixel of bare rock: stacked stones, some set back in shadow, with dark joints between. */
-function stone(chunk: number, y: number, x: number, lit: boolean): Slot {
-  // Joints follow the island's isometric slope, and neighbouring chunks are offset.
-  const level = y - (lit ? 1 : -1) * Math.floor(x / 2) + Math.floor(random(31, chunk, 0) * COURSE)
-  const course = Math.floor(level / COURSE)
-  const joint = level - course * COURSE === 0 || x - chunk * CHUNK === 0
-  const recessed = random(23, chunk, course) < 0.3
-  if (joint) return lit ? 'rockDark' : 'shade'
-  if (recessed) return lit ? 'rockDark' : 'shade'
-  return lit ? 'rock' : 'rockDark'
-}
-
 /** One tile's worth of steps, climbing towards the back right. */
 export const STAIRS: Model = {
   from: [0, 0, 0],
@@ -146,7 +132,7 @@ export function cellRuns(map: HeightMap, col: number, row: number, x: number, y:
       const west = front ? lit : px < middle
       const rock = !front && d > crust && cell.ground !== 'water'
       const slot =
-        !front && d === depth ? 'ink' : rock ? stone(chunk, d + top, px, west) : face(material, cell.ground, west, px)
+        !front && d === depth ? 'ink' : rock ? (west ? 'rock' : 'rockDark') : face(material, cell.ground, west, px)
       runs.push({ x: px, y: top + TALL - 1 - edge + d, w: 1, slot })
     }
   }
