@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!!**/dist", "!!**/storybook-static"]
+    "includes": ["**", "!!**/dist", "!!**/storybook-static", "!!**/__fixtures__"]
   },
   "formatter": {
     "enabled": true,
@@ -21,7 +21,10 @@
       "test": "recommended"
     },
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "complexity": {
+        "useLiteralKeys": "off"
+      }
     }
   },
   "javascript": {
