@@ -23,6 +23,7 @@ import {
 } from './generate'
 import { PINE, ROCK, WILDFLOWERS } from './natureModels'
 import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP, type Underside, underside } from './terrain'
+import { type Point, walkGrid } from './walk'
 
 export type Mode = 'day' | 'night'
 
@@ -31,6 +32,36 @@ export const LANDMARKS: readonly Landmark[] = [
   { id: 'plaza', terrain: PLAZA_TERRAIN },
   { id: 'park', terrain: PARK_TERRAIN },
 ]
+
+/** Voxels that a model fills where a creature's body would be. */
+function footprint({ from, to, at }: Model, x: number, y: number): Point[] {
+  const filled: Point[] = []
+  for (let dx = from[0]; dx < to[0]; dx++) {
+    for (let dy = from[1]; dy < to[1]; dy++) {
+      for (let z = 0; z < 5; z++) {
+        if (!at(dx, dy, z)) continue
+        filled.push({ x: x + dx, y: y + dy })
+        break
+      }
+    }
+  }
+  return filled
+}
+
+/** Everything a creature MUST walk round. */
+export function obstacles(world: World): Point[] {
+  const at = (id: Landmark['id']) => ({ x: world.origins[id].col * 8, y: world.origins[id].row * 8 })
+  const props = (id: 'plaza' | 'park', placed: readonly Placement[]) =>
+    // Height 0 is on water, which is already closed.
+    placed.flatMap(([model, x, y, high = 1]) => (high === 0 ? [] : footprint(model, at(id).x + x, at(id).y + y)))
+  const market = ITEMS.flatMap(({ solid }) =>
+    solid ? footprint(solid.model, at('market').x + solid.x, at('market').y + solid.y) : [],
+  )
+  const plants = world.decorations.flatMap(({ kind, col, row, dx, dy }) =>
+    kind === 'flowers' ? [] : [{ x: col * 8 + dx, y: row * 8 + dy }],
+  )
+  return [...market, ...props('plaza', PLAZA_PROPS), ...props('park', PARK_PROPS), ...plants]
+}
 
 export interface Picture {
   image: HTMLCanvasElement
@@ -55,6 +86,8 @@ export interface Scene {
   creature: (model: string, id: string, x: number, y: number, level: number, step: number) => Sprite
   /** A small sign hanging over a world voxel. */
   sign: (text: string, x: number, y: number, level: number) => Sprite
+  /** The way on foot between two voxels. */
+  route: (from: Point, to: Point) => Point[] | undefined
   timings: { generate: number; bake: number }
 }
 
@@ -364,7 +397,13 @@ export function buildScene(seed: number, mode: Mode, residents = true): Scene {
   const { creature, sign } = figures(palette)
   const walk = walkers(world, creature)
   sprites.sort((a, b) => a.depth - b.depth)
+  // Built on the first walk: a still world never needs it.
+  let grid: Scene['route'] | undefined
   return {
+    route: (from, to) => {
+      grid ??= walkGrid(world, obstacles(world))
+      return grid(from, to)
+    },
     world,
     ...SIZE,
     ground,

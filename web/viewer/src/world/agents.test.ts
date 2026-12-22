@@ -35,6 +35,22 @@ describe('placeAgents', () => {
     expect(placeAgents(at('loc_cave'))[0]).toMatchObject({ landmark: 'plaza', sign: 'loc_cave' })
   })
 
+  it('keeps an agent on its spot while others come and go', () => {
+    const [start] = log.snapshots
+    if (!start) throw new Error('the recording has no snapshots')
+    const frame = (tick: number, ...locations: string[]) => ({
+      ...start,
+      tick,
+      agents: start.agents.map((agent, i) => ({ ...agent, location: locations[i] ?? agent.location })),
+    })
+    const snapshots = [frame(0, 'loc_park', 'loc_market'), frame(1, 'loc_market', 'loc_market')]
+
+    expect(placeAgents({ ...log, snapshots }).map(({ id, place }) => [id, place])).toEqual([
+      ['a', 1],
+      ['b', 0],
+    ])
+  })
+
   it('does not mistake an object property for a landmark', () => {
     expect(placeAgents(at('toString'))[0]).toMatchObject({ landmark: 'plaza', sign: 'toString' })
   })

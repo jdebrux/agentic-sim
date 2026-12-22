@@ -7,6 +7,9 @@ import type { Placed } from './agents'
 import { LANDMARK_LEVEL, type Landmark } from './generate'
 import { buildScene, type Mode, type Picture, point, type Scene } from './scene'
 import { spotAt } from './spots'
+import { useClock } from './useClock'
+import { levelAt } from './walk'
+import { createWalks } from './walks'
 
 export const VIEW = { width: 640, height: 360 } as const
 const STRIDE = 40
@@ -80,7 +83,13 @@ export function GeneratedWorld({
   agents = NOBODY,
 }: Props) {
   const { scene, draw, ground, standing } = useScene(seed, mode, demo)
-  const step = useStep(animate && (demo || agents.length > 0), 50)
+  const step = useStep(animate && demo, 50)
+  const living = animate && agents.length > 0
+  const now = useClock(living)
+  const walks = useMemo(
+    () => createWalks(scene.route, window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+    [scene],
+  )
   // The camera is the middle of the view, so that zooming keeps it in place.
   const [moved, setMoved] = useState<{ x: number; y: number }>()
   const wanted = moved ?? focusPoint(scene, focus)
@@ -106,17 +115,17 @@ export function GeneratedWorld({
     pan(dx, dy)
   }
 
+  const idle = living ? Math.floor(now / 50) : 0
   const standingAgents = agents.flatMap(({ id, model, landmark, place, sign }, i) => {
     const origin = scene.world.origins[landmark]
     const [dx, dy] = spotAt(landmark, place)
-    const x = origin.col * 8 + dx
-    const y = origin.row * 8 + dy
-    const level = LANDMARK_LEVEL[landmark]
+    const at = walks(id, { x: origin.col * 8 + dx, y: origin.row * 8 + dy }, now)
+    const level = levelAt(scene.world, at)
     // Offset each creature's idle so a crowd doesn't move as one.
-    const creature = scene.creature(model, id, x, y, level, step + i * 7)
+    const creature = scene.creature(model, id, at.x, at.y, level, idle + i * 7)
     const drawn = [draw(`a${id}`, creature, creature.depth)]
     if (!sign) return drawn
-    const label = scene.sign(sign, x, y, level)
+    const label = scene.sign(sign, at.x, at.y, level)
     return [...drawn, draw(`l${id}`, label, label.depth)]
   })
 

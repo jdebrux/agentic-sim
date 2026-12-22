@@ -110,6 +110,8 @@ export interface Item {
   /** Larger is nearer the viewer. */
   depth: number
   animated: boolean
+  /** What stands in the way, and where. Creatures and smoke don't. */
+  solid?: { model: Model; x: number; y: number }
   runs: (frame: number) => Run[]
 }
 
@@ -119,6 +121,7 @@ function prop(id: string, model: Model, x: number, y: number, size: readonly [nu
     id,
     depth: x + size[0] / 2 + y + size[1] / 2,
     animated: false,
+    solid: { model, x, y },
     runs: () => (cached ??= move(renderModel(model), point(x, y, level))),
   }
 }
