@@ -1,0 +1,23 @@
+import { expect, waitFor } from 'storybook/test'
+import preview from '../../.storybook/preview'
+import { GeneratedWorld } from './GeneratedWorld'
+
+const meta = preview.meta({
+  component: GeneratedWorld,
+  args: { seed: 1, mode: 'day', animate: true },
+  argTypes: { seed: { control: { type: 'number', min: 1, step: 1 } } },
+})
+
+export const Day = meta.story({})
+export const Night = meta.story({ args: { mode: 'night' } })
+export const OtherSeed = meta.story({ args: { seed: 7 } })
+
+export const Renders = meta.story({
+  args: { animate: false },
+  play: async ({ canvas, userEvent }) => {
+    const stage = canvas.getByRole('img', { name: 'Generated world, seed 1, day' })
+    await waitFor(() => expect(stage).toHaveAttribute('data-ready'))
+    canvas.getByRole('application').focus()
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}')
+  },
+})

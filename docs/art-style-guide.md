@@ -1,7 +1,7 @@
 # Art style guide
 
 Draft for sign-off. The live reference is Storybook under **Art / Style sheet**,
-**Art / Creatures**, **Art / Market square** and **Art / World Map**.
+**Art / Creatures**, **Art / Market square** and **World / Generated World**.
 
 ## Grid and scale
 
@@ -29,10 +29,12 @@ deep shadows shared by every area. At most 32 colours per mood.
 
 ## World layout
 
-Three floating islands in one sky: Marketplace upper left, Central Plaza below,
-Park upper right. Bridges run along the grid and join each pair of neighbours.
-An agent that changes location walks across them. The walk is animation only:
-the server moves it instantly.
+One floating island, generated from a seed (`web/viewer/src/world/generate.ts`).
+The market, plaza and park are hand-built and stamped onto it. Noise for height
+and moisture fills the rest with meadow, forest, blossom grove, hills and water.
+Roads join the landmarks, bridging any water. The same seed MUST give the same
+world. Terrain between landmarks is scenery: the simulation knows only the three
+locations.
 
 ## Layer order, back to front
 

@@ -73,7 +73,7 @@ export function isGround(x: number, y: number): boolean {
 
 const place = (model: Model, x: number, y: number, level = 1) => move(renderModel(model), point(x, y, level))
 
-type Placement = readonly [Model, number, number, number?]
+export type Placement = readonly [Model, number, number, number?]
 
 /** Props of one island, in island voxels, sorted far to near. */
 function furnish({ at }: Island, placements: readonly Placement[]): Run[] {
@@ -89,7 +89,7 @@ const PLAZA_LAMPS = [
   [50, 50],
 ] as const
 
-const PLAZA_PROPS: readonly Placement[] = [
+export const PLAZA_PROPS: readonly Placement[] = [
   [SIGNPOST, 40, 42],
   [TREE_MODEL, 56, 8],
   [TREE_MODEL, 6, 60],
@@ -101,7 +101,7 @@ const PLAZA_PROPS: readonly Placement[] = [
   ...PLAZA_LAMPS.map(([x, y]): Placement => [LAMP_POST, x, y]),
 ]
 
-const PARK_PROPS: readonly Placement[] = [
+export const PARK_PROPS: readonly Placement[] = [
   [PAGODA, 49, 25],
   [ARCH, 22, 28, 0],
   [TORII, 28, 68],

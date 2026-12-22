@@ -7,8 +7,8 @@ const VERMILION: Faces = { top: 'red', left: 'red', right: 'redDark' }
 const PLASTER: Faces = { top: 'cream', left: 'cream', right: 'stoneLit' }
 const ROOF: Faces = { top: 'red', left: 'redDark', right: 'redDark' }
 const GOLD: Faces = { top: 'gold', left: 'gold', right: 'woodLit' }
-const BLOSSOM: Faces = { top: 'blossom', left: 'blossom', right: 'blossom' }
-const PETAL: Faces = { top: 'cream', left: 'blossom', right: 'blossom' }
+const BLOSSOM: Faces = { top: 'blossom', left: 'blossom', right: 'blossomDark' }
+const PETAL: Faces = { top: 'cream', left: 'cream', right: 'blossom' }
 
 export const BRIDGE_WIDTH = 8
 
@@ -35,14 +35,25 @@ export function bridge(length: number, axis: 'x' | 'y', part: 'deck' | 'rail'): 
 }
 
 export const BLOSSOM_TREE: Model = {
-  from: [-7, -7, 0],
-  to: [8, 8, 22],
+  from: [-8, -8, 0],
+  to: [9, 9, 22],
   at(x, y, z) {
-    if (Math.abs(x) <= 1 && Math.abs(y) <= 1 && z < 8) return DARK
-    if (Math.hypot(x, y, (z - 12) * 1.3) > 7) return null
-    return (x * 5 + y * 3 + z * 7) % 5 === 0 ? PETAL : BLOSSOM
+    if (Math.abs(x) <= 1 && Math.abs(y) <= 1 && z < 9) return DARK
+    // Overlapping puffs give a lumpy crown with shade between them.
+    const puff = PUFFS.some(([px, py, pz, r]) => Math.hypot(x - px, y - py, (z - pz) * 1.2) <= r)
+    if (!puff) return null
+    return (x * 5 + y * 3 + z * 7) % 6 === 0 ? PETAL : BLOSSOM
   },
 }
+
+/** Centre and radius of each puff of blossom. */
+const PUFFS = [
+  [0, 0, 14, 5],
+  [-4, 1, 11, 3.5],
+  [4, -1, 11, 3.5],
+  [1, 4, 11, 3.5],
+  [-1, -4, 12, 3.5],
+] as const
 
 /** A gate spanning a path that runs along y. */
 export const TORII: Model = {

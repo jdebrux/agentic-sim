@@ -1,0 +1,266 @@
+/** Bakes a generated world into images: terrain in chunks, everything upright as one sprite each. */
+
+import { lookFor } from '../art/creature'
+import { CREATURE_BOX, creatureRuns, IDLE_FRAMES } from '../art/drawCreature'
+import { PARK, PARK_PROPS, PLAZA, PLAZA_PROPS, type Placement } from '../art/layout'
+import { ITEMS, MARKET_ORIGIN, TERRAIN } from '../art/market'
+import { BUSH, TREE_MODEL } from '../art/marketModels'
+import { PALETTES, type Palette } from '../art/palette'
+import { blockRuns, colourOf, ELEVATION, MATERIALS, type Material, type Run } from '../art/pixels'
+import { type Model, renderModel } from '../art/solid'
+import { BLOSSOM_TREE } from '../art/worldModels'
+import {
+  type Decoration,
+  generateWorld,
+  type Kind,
+  type Landmark,
+  type Tile,
+  tileAt,
+  WORLD_TILES,
+  type World,
+} from './generate'
+import { PINE, ROCK, WILDFLOWERS } from './natureModels'
+import { random } from './noise'
+
+export type Mode = 'day' | 'night'
+
+export const LANDMARKS: readonly Landmark[] = [
+  { id: 'market', terrain: TERRAIN },
+  { id: 'plaza', terrain: PLAZA.terrain },
+  { id: 'park', terrain: PARK.terrain },
+]
+
+export interface Picture {
+  image: HTMLCanvasElement
+  x: number
+  y: number
+}
+
+export interface Sprite extends Picture {
+  /** Larger is nearer the viewer. */
+  depth: number
+}
+
+export interface Scene {
+  world: World
+  width: number
+  height: number
+  ground: Picture[]
+  sprites: Sprite[]
+  /** Creature positions and frames after `step` units of walking. */
+  walkers: (step: number) => Sprite[]
+  timings: { generate: number; bake: number }
+}
+
+const CHUNK = 8
+const HEADROOM = 96
+const SIZE = { width: WORLD_TILES * 32, height: WORLD_TILES * 16 + HEADROOM + 56 }
+
+/** Screen position of a world voxel; level 1 is ordinary land. */
+const point = (x: number, y: number, level = 1) => ({
+  x: WORLD_TILES * 16 + (x - y) * 2,
+  y: HEADROOM + x + y - level * ELEVATION,
+})
+
+const GROUND: Record<Exclude<Kind, 'void' | 'bridge'>, Material> = {
+  water: MATERIALS.water,
+  shore: { top: 'cream', speck: 'stoneLit', left: 'earth', right: 'earthDark' },
+  meadow: MATERIALS.grass,
+  forest: { top: 'grassDark', speck: 'grass', left: 'earth', right: 'earthDark' },
+  grove: { top: 'grass', speck: 'blossom', left: 'earth', right: 'earthDark' },
+  hill: { top: 'grass', speck: 'grassDark', left: 'earth', right: 'earthDark' },
+  peak: MATERIALS.path,
+  cobble: MATERIALS.cobble,
+  road: MATERIALS.path,
+}
+
+/** Draws runs into an image cropped to what they cover. `x` and `y` are its top-left corner. */
+function bakeRuns(runs: readonly Run[], palette: Palette): Picture {
+  let left = Number.POSITIVE_INFINITY
+  let top = Number.POSITIVE_INFINITY
+  let right = Number.NEGATIVE_INFINITY
+  let bottom = Number.NEGATIVE_INFINITY
+  for (const run of runs) {
+    left = Math.min(left, run.x)
+    top = Math.min(top, run.y)
+    right = Math.max(right, run.x + run.w)
+    bottom = Math.max(bottom, run.y + 1)
+  }
+  const image = document.createElement('canvas')
+  image.width = right - left
+  image.height = bottom - top
+  const context = image.getContext('2d') as CanvasRenderingContext2D
+  const data = context.createImageData(image.width, image.height)
+  const pixels = new Uint32Array(data.data.buffer)
+  for (const run of runs) {
+    const rgb = colourOf(run.slot, palette)
+    // ImageData is RGBA in memory, so a little-endian word reads ABGR.
+    const abgr = (0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | (rgb >> 16)) >>> 0
+    const start = (run.y - top) * image.width + run.x - left
+    pixels.fill(abgr, start, start + run.w)
+  }
+  context.putImageData(data, 0, 0)
+  return { image, x: left, y: top }
+}
+
+function groundRunsFor(world: World, col: number, row: number): Run[] {
+  const tile = tileAt(world, col, row)
+  if (tile.kind === 'void') return []
+  const onEdge = tileAt(world, col + 1, row).kind === 'void' || tileAt(world, col, row + 1).kind === 'void'
+  // A ragged underside makes the island read as torn out of the earth.
+  const thickness = onEdge ? 22 + Math.floor(random(world.seed, col, row) * 16) : 14
+  const level = tile.kind === 'water' || tile.kind === 'bridge' ? 0 : 1
+  const top = point(col * 8, row * 8, level)
+  const material = tile.kind === 'bridge' ? MATERIALS.water : GROUND[tile.kind]
+  const runs = blockRuns(material, top.x - 16, top.y, thickness + level * ELEVATION)
+
+  if (onEdge && level === 0 && (col + row) % 3 !== 0) {
+    for (const dx of [4, 9, 22, 27]) {
+      const edge = top.y + 8 + Math.floor(Math.min(dx, 31 - dx) / 2)
+      for (let d = 1; d < thickness + 8; d++) runs.push({ x: top.x - 16 + dx, y: edge + d, w: 1, slot: 'waterLit' })
+    }
+  }
+  if (tile.kind === 'bridge') runs.push(...blockRuns(MATERIALS.deck, top.x - 16, top.y - ELEVATION, 3))
+  return runs
+}
+
+const DECORATIONS: Record<Decoration, Model> = {
+  tree: TREE_MODEL,
+  pine: PINE,
+  blossom: BLOSSOM_TREE,
+  bush: BUSH,
+  rock: ROCK,
+  flowers: WILDFLOWERS,
+}
+
+const middle = (model: Model) => (model.from[0] + model.to[0] + model.from[1] + model.to[1]) / 2
+
+const AGENTS = [
+  { id: 'trader', model: 'openai/gpt', start: 0 },
+  { id: 'innkeeper', model: 'anthropic/claude', start: 0.35 },
+  { id: 'wisher', model: 'gemini/pro', start: 0.6 },
+] as const
+
+/** Creatures walking the route there and back, baked once per frame. */
+function walkers(world: World, palette: Palette): Scene['walkers'] {
+  const stops = world.route.map(({ col, row }) => ({ x: col * 8 + 4, y: row * 8 + 4 }))
+  const legs = stops.slice(1).map((to, i) => {
+    const from = stops[i] ?? to
+    return { from, to, length: Math.abs(to.x - from.x) + Math.abs(to.y - from.y) }
+  })
+  const total = legs.reduce((sum, leg) => sum + leg.length, 0)
+  const frames = AGENTS.map(({ id, model }) =>
+    Array.from({ length: IDLE_FRAMES }, (_, frame) => bakeRuns(creatureRuns(lookFor(model, id), 0, 0, frame), palette)),
+  )
+
+  return (step) =>
+    AGENTS.map(({ start }, agent) => {
+      const lap = (start * total + step) % (total * 2)
+      let left = lap > total ? total * 2 - lap : lap
+      let at = stops[0] ?? { x: 0, y: 0 }
+      for (const { from, to, length } of legs) {
+        at = to
+        if (left <= length) {
+          const t = length === 0 ? 0 : left / length
+          at = { x: Math.round(from.x + (to.x - from.x) * t), y: Math.round(from.y + (to.y - from.y) * t) }
+          break
+        }
+        left -= length
+      }
+      const picture = frames[agent]?.[Math.floor(step / 3) % IDLE_FRAMES] as Picture
+      const foot = point(at.x, at.y)
+      return {
+        image: picture.image,
+        x: foot.x - CREATURE_BOX.width / 2 + picture.x,
+        y: foot.y - 22 + picture.y,
+        depth: at.x + at.y,
+      }
+    })
+}
+
+export function buildScene(seed: number, mode: Mode): Scene {
+  const started = performance.now()
+  const world = generateWorld(seed, LANDMARKS)
+  const generated = performance.now()
+  const palette = PALETTES[mode]
+
+  const ground: Picture[] = []
+  const chunks = WORLD_TILES / CHUNK
+  // Far chunks first: nearer ground covers the sides of what lies behind it.
+  for (let sum = 0; sum < chunks * 2 - 1; sum++) {
+    for (let cx = 0; cx < chunks; cx++) {
+      const cy = sum - cx
+      if (cy < 0 || cy >= chunks) continue
+      let runs: Run[] = []
+      for (let s = 0; s < CHUNK * 2 - 1; s++) {
+        for (let i = 0; i < CHUNK; i++) {
+          const j = s - i
+          if (j >= 0 && j < CHUNK) runs = runs.concat(groundRunsFor(world, cx * CHUNK + i, cy * CHUNK + j))
+        }
+      }
+      if (runs.length > 0) ground.push(bakeRuns(runs, palette))
+    }
+  }
+
+  const sprites: Sprite[] = []
+  const cache = new Map<unknown, Picture>()
+  const baked = (key: unknown, runs: () => Run[]) => {
+    const picture = cache.get(key) ?? bakeRuns(runs(), palette)
+    cache.set(key, picture)
+    return picture
+  }
+  const put = (picture: Picture, x: number, y: number, depth: number) =>
+    sprites.push({ image: picture.image, x: picture.x + x, y: picture.y + y, depth })
+  const stand = (model: Model, x: number, y: number, level = 1) => {
+    const at = point(x, y, level)
+    put(
+      baked(model, () => renderModel(model)),
+      at.x,
+      at.y,
+      x + y + middle(model),
+    )
+  }
+
+  // Raised ground stands among the props so that hills hide what is behind them.
+  for (let row = 0; row < WORLD_TILES; row++) {
+    for (let col = 0; col < WORLD_TILES; col++) {
+      const { kind, level }: Tile = tileAt(world, col, row)
+      if (level < 2 || kind === 'void' || kind === 'bridge') continue
+      const block = baked(`${kind}-${level}`, () => blockRuns(GROUND[kind], -16, 0, (level - 1) * ELEVATION))
+      const top = point(col * 8, row * 8, level)
+      put(block, top.x, top.y, (col + row) * 8 + 7)
+    }
+  }
+
+  for (const { kind, col, row, dx, dy } of world.decorations) {
+    const model = DECORATIONS[kind]
+    const x = col * 8 + (kind === 'flowers' ? 0 : dx)
+    const y = row * 8 + (kind === 'flowers' ? 0 : dy)
+    stand(model, x, y, tileAt(world, col, row).level)
+  }
+
+  const furnish = (id: 'plaza' | 'park', props: readonly Placement[]) => {
+    const { col, row } = world.origins[id]
+    for (const [model, x, y, level] of props) stand(model, col * 8 + x, row * 8 + y, level)
+  }
+  furnish('plaza', PLAZA_PROPS)
+  furnish('park', PARK_PROPS)
+
+  const market = world.origins.market
+  const origin = point(market.col * 8, market.row * 8, 0)
+  for (const item of ITEMS) {
+    const picture = bakeRuns(item.runs(0), palette)
+    put(picture, origin.x - MARKET_ORIGIN.x, origin.y - MARKET_ORIGIN.y, item.depth + (market.col + market.row) * 8)
+  }
+
+  const walk = walkers(world, palette)
+  sprites.sort((a, b) => a.depth - b.depth)
+  return {
+    world,
+    ...SIZE,
+    ground,
+    sprites,
+    walkers: walk,
+    timings: { generate: generated - started, bake: performance.now() - generated },
+  }
+}
