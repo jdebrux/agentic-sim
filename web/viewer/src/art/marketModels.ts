@@ -136,3 +136,127 @@ export const BOAT: Model = {
     return null
   },
 }
+
+/** A plank pier standing on posts over the water, with a wider head at the far end. */
+export const PIER: Model = {
+  from: [0, 0, 0],
+  to: [30, 26, 8],
+  at(x, y, z) {
+    const walk = within(x, 9, 9) && y < 20
+    const head = y >= 18 && y < 26
+    if (!walk && !head) return null
+    const edge = head ? x === 0 || x === 14 || x === 29 : x === 9 || x === 17
+    const post = edge && (y % 8 === 1 || y === 25)
+    if (post) return z === 6 ? faces('stoneLit', 'earthDark', 'shade') : z < 6 ? TIMBER : null
+    if (z !== 3) return null
+    return (head ? x : y) % 3 === 0 ? faces('wood', 'earthDark', 'earthDark') : TIMBER
+  },
+}
+
+export const ROWBOAT: Model = {
+  from: [0, 0, 0],
+  to: [7, 12, 4],
+  at(x, y, z) {
+    const half = y < 2 ? 1 + y : y > 8 ? 11 - y : 3
+    const off = Math.abs(x - 3)
+    if (off > half || z > 2) return null
+    if (z === 0 || off === half || y === 0 || y === 11) return TIMBER
+    return y === 4 || y === 8 ? faces('woodLit', 'wood', 'wood') : null
+  },
+}
+
+export const LAMP_POST: Model = {
+  from: [-1, -1, 0],
+  to: [3, 3, 16],
+  at(x, y, z) {
+    const iron = faces('stone', 'shade', 'ink')
+    const head = within(x, 0, 2) && within(y, 0, 2)
+    if (z === 0) return head ? STONE : null
+    if (z < 9) return x === 0 && y === 0 ? iron : null
+    if (z < 12) return head ? GLASS : null
+    const brass = faces('gold', 'woodLit', 'wood')
+    if (z === 12) return within(x, -1, 4) && within(y, -1, 4) ? brass : null
+    return z === 13 && head ? brass : null
+  },
+}
+
+export const WELL: Model = {
+  from: [-2, -2, 0],
+  to: [13, 13, 24],
+  at(x, y, z) {
+    const r = Math.hypot(x - 5, y - 5)
+    if (z < 5 && r <= 5.3) return r > 3.4 ? STONE : z < 2 ? WATER : null
+    if ((x === 0 || x === 10) && y === 5 && z < 15) return TIMBER
+    const roof = 14 + Math.min(y + 1, 11 - y) / 1.5
+    if (within(x, -1, 13) && within(y, -1, 13) && z <= roof && z > roof - 2) return SLATE
+    return null
+  },
+}
+
+/** A handcart loaded with produce. */
+export const CART: Model = {
+  from: [0, -1, 0],
+  to: [18, 10, 12],
+  at(x, y, z) {
+    if ((y === -1 || y === 8) && Math.hypot(x - 8, z - 2.5) <= 3) return faces('stone', 'earthDark', 'shade')
+    if (within(x, 2, 12) && within(y, 0, 8)) {
+      if (within(z, 3, 4)) return z === 6 && x > 2 && x < 13 && y > 0 && y < 7 ? null : TIMBER
+      if (z === 6) return (x + y) % 3 === 0 ? faces('red', 'red', 'redDark') : faces('gold', 'gold', 'woodLit')
+    }
+    return x >= 14 && (y === 1 || y === 6) && z === 4 ? TIMBER : null
+  },
+}
+
+export const BENCH: Model = {
+  from: [0, 0, 0],
+  to: [14, 5, 9],
+  at(x, y, z) {
+    if (z < 3) return (x === 1 || x === 12) && (y === 1 || y === 4) ? TIMBER : null
+    if (z === 3) return TIMBER
+    return y === 0 && (z === 6 || z === 7 || ((x === 1 || x === 12) && z < 6)) ? TIMBER : null
+  },
+}
+
+export const FLOWER_BED: Model = {
+  from: [0, 0, 0],
+  to: [10, 6, 6],
+  at(x, y, z) {
+    if (z < 2) return x === 0 || x === 9 || y === 0 || y === 5 ? STONE : faces('earth', 'earth', 'earthDark')
+    if (x === 0 || x === 9 || y === 0 || y === 5) return null
+    const bloom = (x * 3 + y * 5) % 7
+    if (z === 2) return LEAF
+    if (z === 3 && bloom < 3) return flat((['blossom', 'gold', 'red'] as const)[bloom] ?? 'gold')
+    return null
+  },
+}
+
+export const BUSH: Model = {
+  from: [-4, -4, 0],
+  to: [5, 5, 8],
+  at(x, y, z) {
+    if (Math.hypot(x, y, z - 1) > 4.6) return null
+    return (x * 5 + y * 3 + z * 7) % 5 === 0 ? LEAF_LIT : LEAF
+  },
+}
+
+export const SACKS: Model = {
+  from: [0, 0, 0],
+  to: [10, 8, 8],
+  at(x, y, z) {
+    const sack = (cx: number, cy: number, height: number) =>
+      Math.hypot(x - cx, y - cy, ((z - 1) * 2.6) / height) <= 2.6 || (x === cx && y === cy && z === height)
+    return sack(2, 2, 5) || sack(7, 3, 4) || sack(4, 5, 4) ? faces('stoneLit', 'earthLit', 'earth') : null
+  },
+}
+
+export const SIGNPOST: Model = {
+  from: [-5, -1, 0],
+  to: [7, 2, 17],
+  at(x, y, z) {
+    if (x === 0 && y === 0 && z < 16) return TIMBER
+    if (y === 1 && ((within(x, 0, 7) && within(z, 12, 3)) || (within(x, -5, 7) && within(z, 8, 3)))) {
+      return faces('gold', 'woodLit', 'wood')
+    }
+    return null
+  },
+}

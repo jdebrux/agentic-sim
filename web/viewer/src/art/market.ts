@@ -2,14 +2,31 @@
 import { lookFor } from './creature'
 import { CREATURE_BOX, creatureRuns } from './drawCreature'
 import { INN } from './inn'
-import { BARREL, BOAT, CRATE, FOUNTAIN, SHOP, stall, TREE_MODEL } from './marketModels'
-import { blockRuns, ELEVATION, MATERIALS, type Material, mapRuns, type Run, TILE_H, TILE_W } from './pixels'
+import {
+  BARREL,
+  BENCH,
+  BOAT,
+  BUSH,
+  CART,
+  CRATE,
+  FLOWER_BED,
+  FOUNTAIN,
+  LAMP_POST,
+  PIER,
+  ROWBOAT,
+  SACKS,
+  SHOP,
+  SIGNPOST,
+  stall,
+  TREE_MODEL,
+  WELL,
+} from './marketModels'
+import { blockRuns, ELEVATION, MATERIALS, type Material, type Run, TILE_H, TILE_W } from './pixels'
 import { type Model, renderModel } from './solid'
-import { LANTERN } from './sprites'
 
 export const MARKET_SIZE = { width: 480, height: 270 } as const
 
-/** G grass, C cobble, P path, D dock, W water. Rows run down-left, columns down-right. */
+/** G grass, C cobble, P path, W water. Rows run down-left, columns down-right. */
 const TERRAIN = [
   'GGCCCCCCCGGG',
   'GCCCCCCCCCGG',
@@ -19,16 +36,15 @@ const TERRAIN = [
   'GCCCCCCCCCCP',
   'GGCCCCCCCCGG',
   'CCCCCCCCCGGG',
-  'WWWDCCCCGGGG',
-  'WWWDWWWGGGGG',
-  'WWWDWWWWWGGG',
+  'WWWWWWCCGGGG',
+  'WWWWWWWGGGGG',
+  'WWWWWWWWWGGG',
 ]
 
 const BY_CODE: Record<string, Material> = {
   G: MATERIALS.grass,
   C: MATERIALS.cobble,
   P: MATERIALS.path,
-  D: MATERIALS.deck,
   W: MATERIALS.water,
 }
 
@@ -79,10 +95,9 @@ function lightPool(cx: number, cy: number): Run[] {
 
 const LAMPS = [
   [34, 24],
-  [56, 30],
+  [58, 24],
   [14, 58],
-  [66, 58],
-  [30, 66],
+  [70, 62],
 ] as const
 
 export interface Item {
@@ -108,7 +123,7 @@ export const AGENTS = [
   { id: 'trader', model: 'openai/gpt-4o', x: 24, y: 52 },
   { id: 'wisher', model: 'gemini/gemini-pro', x: 54, y: 46 },
   { id: 'shopper', model: 'mistral/large', x: 56, y: 30 },
-  { id: 'sailor', model: 'deepseek/chat', x: 28, y: 76 },
+  { id: 'sailor', model: 'deepseek/chat', x: 17, y: 78 },
   { id: 'friend', model: 'meta/llama', x: 58, y: 62 },
   { id: 'visitor', model: 'qwen/qwen2', x: 44, y: 56 },
   { id: 'go-agent-a', model: null, x: 44, y: 22 },
@@ -163,12 +178,7 @@ export function backgroundRuns(mode: 'day' | 'night'): Run[] {
   return runs
 }
 
-const lamp = ([x, y]: readonly [number, number], i: number): Item => ({
-  id: `lamp-${i}`,
-  depth: x + y,
-  animated: false,
-  runs: () => mapRuns(LANTERN, point(x, y).x - 2, point(x, y).y - 10),
-})
+const lamp = ([x, y]: readonly [number, number], i: number): Item => prop(`lamp-${i}`, LAMP_POST, x, y, [0, 0])
 
 /** Everything standing on the ground, far to near. */
 export const ITEMS: readonly Item[] = [
@@ -178,13 +188,29 @@ export const ITEMS: readonly Item[] = [
   prop('stall-red', stall('red'), 10, 38, [12, 8]),
   prop('stall-blue', stall('blue'), 70, 48, [12, 8]),
   prop('tree-1', TREE_MODEL, 84, 8, [0, 0]),
-  prop('tree-2', TREE_MODEL, 92, 44, [0, 0]),
-  prop('tree-3', TREE_MODEL, 78, 84, [0, 0]),
+  prop('tree-2', TREE_MODEL, 94, 30, [0, 0]),
+  prop('tree-3', TREE_MODEL, 94, 14, [0, 0]),
   prop('tree-4', TREE_MODEL, 3, 52, [0, 0]),
+  // The pier sits behind whatever stands on it.
+  { ...prop('pier', PIER, 4, 64, [30, 26], 0), depth: 80 },
+  prop('rowboat', ROWBOAT, 1, 68, [7, 12], 0),
+  prop('well', WELL, 88, 50, [11, 11]),
+  prop('cart', CART, 76, 80, [18, 10]),
+  prop('signpost', SIGNPOST, 80, 38, [0, 0]),
+  prop('sacks', SACKS, 72, 34, [10, 8]),
+  prop('bench', BENCH, 54, 70, [14, 5]),
+  prop('flowers-1', FLOWER_BED, 68, 66, [10, 6]),
+  prop('flowers-2', FLOWER_BED, 2, 40, [10, 6]),
+  prop('flowers-3', FLOWER_BED, 84, 70, [10, 6]),
+  prop('bush-2', BUSH, 80, 62, [0, 0]),
+  prop('bush-3', BUSH, 92, 18, [0, 0]),
+  prop('bush-4', BUSH, 4, 28, [0, 0]),
+  prop('barrel-3', BARREL, 2, 57, [5, 5]),
+  prop('crate-2', CRATE, 40, 58, [5, 5]),
   prop('barrel-1', BARREL, 18, 57, [5, 5]),
   prop('barrel-2', BARREL, 12, 55, [5, 5]),
   prop('crate-1', CRATE, 34, 58, [5, 5]),
-  prop('boat', BOAT, 36, 70, [9, 19], 0),
+  prop('boat', BOAT, 36, 68, [9, 19], 0),
   ...LAMPS.map(lamp),
   ...AGENTS.map(agent),
   smoke,
