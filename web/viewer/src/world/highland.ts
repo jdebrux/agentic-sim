@@ -8,7 +8,7 @@ import { BLOSSOM_TREE } from '../art/worldModels'
 import { PINE, ROCK, WILDFLOWERS } from './natureModels'
 import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP, underside } from './terrain'
 
-export const HIGHLAND_SIZE = { width: 512, height: 448 } as const
+export const HIGHLAND_SIZE = { width: 512, height: 512 } as const
 
 /** Levels above water. Rows run down-left, columns down-right. */
 export const LEVELS = [
@@ -161,6 +161,7 @@ export function highlandRuns(): Run[] {
   const cols = (GROUNDS[0]?.length ?? 0) * CUT
   const rows = GROUNDS.length * CUT
   const under = underside(ground, cols, rows, ORIGIN, ORIGIN.x + (cols - rows) * (8 / CUT))
+  runs = runs.concat(under.rock)
   for (let sum = 0; sum < cols + rows - 1; sum++) {
     for (let col = 0; col < cols; col++) {
       const row = sum - col

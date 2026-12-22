@@ -41,30 +41,22 @@ function face(material: Material, ground: Ground, lit: boolean, x: number): Slot
 
 /** Earth left on the island's outline below level 0, before bare rock starts. */
 const CRUST = 12
-
-const CHUNK = 24
-/** How far, in pixels, the outline is averaged so the rock's lower edge stays calm. */
-const SMOOTHING = 32
+/** How far a waterfall drops below its crust before it has thinned to nothing. */
+const FALL = 44
+/** The last pixels of a fall, drawn as a checkerboard so it fades out. */
+const SPRAY = 14
 
 export interface Underside {
   /** The screen x that divides the island's lit side from its shaded side. */
   middle: number
+  /** Rock drawn once, behind the island. */
+  rock: Run[]
   /** The screen y where the rock ends in the pixel column at x. */
   base: (x: number) => number
 }
 
-/**
- * The shape under a map of cols×rows cells, drawn from the given origin. Its
- * lower edge follows the outline loosely, not cell by cell.
- */
-export function underside(
-  map: HeightMap,
-  cols: number,
-  rows: number,
-  origin: { x: number; y: number },
-  middle: number,
-): Underside {
-  // The lowest point of the outline in each pixel column, ignoring height.
+/** The lowest point of the outline in each pixel column, ignoring height. */
+function lowestEdge(map: HeightMap, cols: number, rows: number, origin: { x: number; y: number }) {
   const lowest = new Map<number, number>()
   for (let col = 0; col < cols; col++) {
     for (let row = 0; row < rows; row++) {
@@ -76,29 +68,70 @@ export function underside(
       }
     }
   }
-
-  const base = (x: number) => {
-    let sum = 0
-    let count = 0
-    for (let near = x - SMOOTHING; near <= x + SMOOTHING; near++) {
-      const y = lowest.get(near)
-      if (y === undefined) continue
-      sum += y
-      count++
-    }
-    const swell = Math.max(0, 1 - Math.abs(x - middle) / 480) * 28
-    return Math.round(sum / Math.max(1, count) + 36 + swell + random(17, Math.floor(x / CHUNK), 0) * 16)
-  }
-  const cache = new Map<number, number>()
-  return {
-    middle,
-    base: (x) => {
-      const y = cache.get(x) ?? base(x)
-      cache.set(x, y)
-      return y
-    },
-  }
+  return lowest
 }
+
+/**
+ * The rock under a map of cols×rows cells, drawn from the given origin: large
+ * isometric blocks, shallow at the tips and deep in the middle. Each block shows
+ * a lit left face, a shaded right face and a smaller stepped tip.
+ */
+export function underside(
+  map: HeightMap,
+  cols: number,
+  rows: number,
+  origin: { x: number; y: number },
+  middle: number,
+): Underside {
+  const lowest = lowestEdge(map, cols, rows, origin)
+  const left = Math.min(...lowest.keys())
+  const right = Math.max(...lowest.keys())
+  const half = (right - left) / 2
+  const depth = Math.min(96, half * 0.4)
+  // A bigger island needs bigger blocks, or they read as organ pipes.
+  const scale = Math.max(1, Math.min(2.2, half / 200))
+  /** 0 at the tips of the island, 1 in the middle. */
+  const central = (x: number) => Math.max(0, 1 - (Math.abs(x - left - half) / half) ** 1.6)
+  const taper = (x: number) => 20 + depth * central(x)
+  const edge = (x: number) => lowest.get(Math.max(left, Math.min(right, x))) ?? 0
+
+  // A thin backing closes the gaps between blocks.
+  const pixels = new Map<number, { bottom: number; slot: Slot }>()
+  for (const [x, y] of lowest) {
+    pixels.set(x, { bottom: Math.round(y + CRUST + taper(x) * 0.62), slot: x < middle ? 'rockDark' : 'shade' })
+  }
+
+  const blocks: { from: number; width: number; bottom: number }[] = []
+  for (let from = left, i = 0; from < right; i++) {
+    // Wider towards the middle, or the lowest point looks like stilts.
+    const width = Math.round((24 + Math.floor(random(41, i, 0) * 4) * 10) * (1 + central(from) * 0.6) * scale)
+    const centre = Math.min(right, from + Math.floor(width / 2))
+    const bottom = Math.round(edge(centre) + CRUST + taper(centre) * (0.72 + random(43, i, 0) * 0.28))
+    blocks.push({ from, width, bottom })
+    const tip = Math.round(width * 0.45)
+    const offset = Math.round(random(45, i, 0) * (width - tip))
+    blocks.push({ from: from + offset, width: tip, bottom: bottom + 10 + Math.round(random(47, i, 0) * 10) })
+    from += width - 6
+  }
+  // Longer blocks stand in front of shorter ones.
+  for (const { from, width, bottom } of blocks.sort((a, b) => a.bottom - b.bottom)) {
+    const ridge = from + width / 2
+    for (let x = from; x < Math.min(from + width, right + 1); x++) {
+      const y = bottom - Math.floor(Math.abs(x - ridge) / 2)
+      const behind = pixels.get(x)
+      // A block only shows where it reaches past what is already there.
+      if (behind && y > behind.bottom - 24)
+        pixels.set(x, { bottom: Math.max(y, behind.bottom), slot: x < ridge ? 'rock' : 'rockDark' })
+    }
+  }
+
+  const rock: Run[] = []
+  for (const [x, { bottom, slot }] of pixels) {
+    for (let y = edge(x); y <= bottom; y++) rock.push({ x, y, w: 1, slot: y === bottom ? 'ink' : slot })
+  }
+  return { middle, rock, base: (x) => pixels.get(x)?.bottom ?? 0 }
+}
+
 /** One tile's worth of steps, climbing towards the back right. */
 export const STAIRS: Model = {
   from: [0, 0, 0],
@@ -173,17 +206,18 @@ export function cellRuns(map: HeightMap, col: number, row: number, x: number, y:
     }
 
     const front = lit ? frontLeft : frontRight
-    // An outline face reaches the rock's lower edge, and never less than its own crust.
+    // The outline shows a crust of earth over the rock. Water keeps falling past it.
     const crust = cell.level * STEP + CRUST + Math.floor(random(19, Math.floor(px / 8), 1) * 3) * 3
-    const hanging = Math.max(crust + 4, under.base(px) - (top + TALL - 1 - edge))
-    const depth = front ? (cell.level - front.level) * STEP : hanging
+    const falls = !front && cell.ground === 'water'
+    const reach = under.base(px) - (top + TALL - 1 - edge)
+    const outline = falls ? Math.max(crust, Math.min(reach, crust + FALL)) : crust
+    const depth = front ? (cell.level - front.level) * STEP : outline
     for (let d = 1; d <= depth; d++) {
+      const y = top + TALL - 1 - edge + d
+      if (falls && d > crust && d > depth - SPRAY && (px + y) % 2 !== 0) continue
       // The curved outline steps back and forth, so shading it by facing would stripe it.
       const west = front ? lit : px < under.middle
-      const rock = !front && d > crust && cell.ground !== 'water'
-      const slot =
-        !front && d === depth ? 'ink' : rock ? (west ? 'rock' : 'rockDark') : face(material, cell.ground, west, px)
-      runs.push({ x: px, y: top + TALL - 1 - edge + d, w: 1, slot })
+      runs.push({ x: px, y, w: 1, slot: face(material, cell.ground, west, px) })
     }
   }
 

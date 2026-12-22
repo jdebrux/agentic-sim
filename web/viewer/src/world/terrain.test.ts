@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellAt, GROUNDS, HIGHLAND_SIZE, highlandRuns, LEVELS } from './highland'
-import { CUT, cellRuns, organic } from './terrain'
+import { CUT, cellRuns, organic, underside } from './terrain'
 
 const cells = GROUNDS.flatMap((line, row) => [...line].map((_, col) => ({ col, row, cell: cellAt(col, row) })))
 
@@ -49,11 +49,14 @@ describe('organic', () => {
   })
 })
 
-it('bare rock shows only on the outline of the island', () => {
-  const flat = () => ({ ground: 'grass' as const, level: 1 })
-  const slots = (map: Parameters<typeof cellRuns>[0]) =>
-    new Set(cellRuns(map, 0, 0, 0, 0, { middle: 0, base: () => 40 }).map((run) => run.slot))
+it('hangs rock below the outline and never over the ground', () => {
+  const map = (col: number, row: number) =>
+    col >= 0 && row >= 0 && col < 8 && row < 8 ? { ground: 'grass' as const, level: 0 } : undefined
+  const under = underside(map, 8, 8, { x: 100, y: 0 }, 100)
+  const ground = Array.from({ length: 64 }, (_, i) => cellRuns(map, i % 8, Math.floor(i / 8), 0, 0, under)).flat()
 
-  expect(slots((col, row) => (col === 0 && row === 0 ? flat() : undefined))).toContain('rockDark')
-  expect(slots(flat)).not.toContain('rockDark')
+  expect(ground.map((run) => run.slot)).not.toContain('rock')
+  expect(under.rock.map((run) => run.slot)).toContain('rock')
+  // The front corner of an 8×8 map is its lowest ground.
+  expect(under.rock.filter((run) => run.x === 100).every((run) => run.y >= 31)).toBe(true)
 })

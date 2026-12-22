@@ -56,7 +56,7 @@ export interface Scene {
 const CHUNK = 8
 const HEADROOM = 128
 export const MIDDLE = WORLD_TILES * 16
-const SIZE = { width: WORLD_TILES * 32, height: WORLD_TILES * 16 + HEADROOM + 128 }
+const SIZE = { width: WORLD_TILES * 32, height: WORLD_TILES * 16 + HEADROOM + 176 }
 
 /** Screen position of a world voxel on ground of the given level. */
 export const point = (x: number, y: number, level: number) => ({
@@ -133,7 +133,11 @@ function terrainOf(world: World) {
     return cellRuns(map, col, row, x, y, shape)
   }
   // A tile redrawn to hide props MUST NOT hang rock over the ground in front of it.
-  return { ground: drawWith(under), occluder: drawWith({ middle: MIDDLE, base: () => 0 }) }
+  return {
+    rock: under.rock,
+    ground: drawWith(under),
+    occluder: drawWith({ middle: MIDDLE, rock: [], base: () => 0 }),
+  }
 }
 
 /** Runs for a square block of cells, far to near. */
@@ -229,7 +233,7 @@ export function buildScene(seed: number, mode: Mode): Scene {
   const palette = PALETTES[mode]
 
   const draw = terrainOf(world)
-  const ground: Picture[] = []
+  const ground: Picture[] = [bakeRuns(draw.rock, palette)]
   const chunks = WORLD_TILES / CHUNK
   // Far chunks first: nearer ground covers the sides of what lies behind it.
   for (let sum = 0; sum < chunks * 2 - 1; sum++) {
