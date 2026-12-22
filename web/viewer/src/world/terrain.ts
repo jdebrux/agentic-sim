@@ -42,7 +42,7 @@ function face(material: Material, ground: Ground, lit: boolean, x: number): Slot
 /** Earth left on the island's outline below level 0, before bare rock starts. */
 const CRUST = 12
 
-const CHUNK = 32
+const CHUNK = 24
 /** How far, in pixels, the outline is averaged so the rock's lower edge stays calm. */
 const SMOOTHING = 32
 
@@ -87,7 +87,7 @@ export function underside(
       count++
     }
     const swell = Math.max(0, 1 - Math.abs(x - middle) / 480) * 28
-    return Math.round(sum / Math.max(1, count) + 36 + swell + random(17, Math.floor(x / CHUNK), 0) * 8)
+    return Math.round(sum / Math.max(1, count) + 36 + swell + random(17, Math.floor(x / CHUNK), 0) * 16)
   }
   const cache = new Map<number, number>()
   return {
