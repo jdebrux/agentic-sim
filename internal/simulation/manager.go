@@ -3,6 +3,7 @@ package simulation
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -210,7 +211,14 @@ func (m *InMemoryManager) Start(ctx context.Context, cfg EngineConfig, duration 
 		engine.RunID = id
 		engine.OnEvent = rec.addEvent
 		engine.Clients = m.connectAgents(runCtx, cfg)
+		rec.addEvent(runStartEvent(engine, duration))
 		engine.Run(runCtx, duration)
+
+		reason := world.RunEndCompleted
+		if runCtx.Err() != nil {
+			reason = world.RunEndCancelled
+		}
+		rec.addEvent(runEvent(engine.World, world.EventTypeRunEnd, map[string]any{"reason": reason}))
 
 		m.mu.Lock()
 		m.metrics.Running--
@@ -229,6 +237,32 @@ func (m *InMemoryManager) Start(ctx context.Context, cfg EngineConfig, duration 
 	}()
 
 	return id, nil
+}
+
+// runStartEvent describes a run's fixed parameters and cast, so observers
+// don't have to know what was in the POST /simulate body.
+func runStartEvent(e *Engine, duration time.Duration) world.Event {
+	connected := make(map[string]bool, len(e.Clients))
+	for _, c := range e.Clients {
+		connected[c.GetID()] = true
+	}
+	return runEvent(e.World, world.EventTypeRunStart, map[string]any{
+		"tick_ms":     e.Tick.Milliseconds(),
+		"duration_ms": duration.Milliseconds(),
+		"locations":   world.Snapshot(e.World).Locations,
+		"agents":      world.Profiles(e.World, connected),
+	})
+}
+
+func runEvent(w *world.World, eventType string, payload map[string]any) world.Event {
+	return world.Event{
+		ID:        fmt.Sprintf("evt-%s-%d", eventType, time.Now().UnixNano()),
+		WorldID:   w.ID,
+		Tick:      w.Timestep,
+		Timestamp: time.Now(),
+		Type:      eventType,
+		Payload:   payload,
+	}
 }
 
 // Delete removes a run's record, freeing its history and subscribers. If the
