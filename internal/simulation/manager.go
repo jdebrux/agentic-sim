@@ -3,6 +3,7 @@ package simulation
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -21,7 +22,9 @@ type Manager interface {
 	// Subscribe registers a live listener for a run's events, returning the
 	// event history recorded so far and a channel for events from this point
 	// on — atomically, so no event is missed or duplicated between the two.
-	// The channel is closed once the run completes; call the returned
+	// The channel is closed once the run completes, or if the listener falls
+	// too far behind (resubscribe and skip events up to the last Seq seen).
+	// Call the returned
 	// unsubscribe func to stop listening early (e.g. on client disconnect).
 	Subscribe(id string) ([]world.Event, <-chan world.Event, func(), bool)
 	// List returns a status summary for every known run, sorted by ID (IDs
@@ -62,28 +65,32 @@ type runRecord struct {
 	finished bool
 }
 
-// addEvent records an event to the run's history and fans it out to any
-// live subscribers. Slow subscribers are dropped rather than blocking the
-// simulation tick loop.
+// subscriberBuffer is how many live events a subscriber may fall behind
+// before it is disconnected.
+const subscriberBuffer = 1024
+
+// addEvent numbers an event, records it in the run's history and fans it out
+// to live subscribers. A subscriber too slow to keep up is disconnected
+// rather than blocking the tick loop or silently missing events: it can
+// resubscribe and resume from the last Seq it saw.
 func (r *runRecord) addEvent(evt world.Event) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	evt.Seq = int64(len(r.events)) + 1
 	r.events = append(r.events, evt)
 	if evt.Type == world.EventTypeTick {
 		if snap, ok := evt.Payload["snapshot"].(world.WorldSnapshot); ok {
 			r.latest = &snap
 		}
 	}
-	subs := make([]chan world.Event, 0, len(r.subs))
 	for ch := range r.subs {
-		subs = append(subs, ch)
-	}
-	r.mu.Unlock()
-
-	for _, ch := range subs {
 		select {
 		case ch <- evt:
 		default:
-			slog.Warn("dropping event for slow SSE subscriber", "run", r.id)
+			slog.Warn("disconnecting slow event subscriber", "run", r.id, "seq", evt.Seq)
+			delete(r.subs, ch)
+			close(ch)
 		}
 	}
 }
@@ -117,7 +124,7 @@ func (r *runRecord) eventsSnapshot() []world.Event {
 // switching to the live channel without missing or duplicating events. If
 // the run has already finished, the returned channel is immediately closed.
 func (r *runRecord) subscribe() ([]world.Event, chan world.Event, func()) {
-	ch := make(chan world.Event, 32)
+	ch := make(chan world.Event, subscriberBuffer)
 
 	r.mu.Lock()
 	backlog := make([]world.Event, len(r.events))
@@ -204,7 +211,14 @@ func (m *InMemoryManager) Start(ctx context.Context, cfg EngineConfig, duration 
 		engine.RunID = id
 		engine.OnEvent = rec.addEvent
 		engine.Clients = m.connectAgents(runCtx, cfg)
+		rec.addEvent(runStartEvent(engine, duration))
 		engine.Run(runCtx, duration)
+
+		reason := world.RunEndCompleted
+		if runCtx.Err() != nil {
+			reason = world.RunEndCancelled
+		}
+		rec.addEvent(runEvent(engine.World, world.EventTypeRunEnd, map[string]any{"reason": reason}))
 
 		m.mu.Lock()
 		m.metrics.Running--
@@ -223,6 +237,32 @@ func (m *InMemoryManager) Start(ctx context.Context, cfg EngineConfig, duration 
 	}()
 
 	return id, nil
+}
+
+// runStartEvent describes a run's fixed parameters and cast, so observers
+// don't have to know what was in the POST /simulate body.
+func runStartEvent(e *Engine, duration time.Duration) world.Event {
+	connected := make(map[string]bool, len(e.Clients))
+	for _, c := range e.Clients {
+		connected[c.GetID()] = true
+	}
+	return runEvent(e.World, world.EventTypeRunStart, map[string]any{
+		"tick_ms":     e.Tick.Milliseconds(),
+		"duration_ms": duration.Milliseconds(),
+		"locations":   world.Snapshot(e.World).Locations,
+		"agents":      world.Profiles(e.World, connected),
+	})
+}
+
+func runEvent(w *world.World, eventType string, payload map[string]any) world.Event {
+	return world.Event{
+		ID:        fmt.Sprintf("evt-%s-%d", eventType, time.Now().UnixNano()),
+		WorldID:   w.ID,
+		Tick:      w.Timestep,
+		Timestamp: time.Now(),
+		Type:      eventType,
+		Payload:   payload,
+	}
 }
 
 // Delete removes a run's record, freeing its history and subscribers. If the

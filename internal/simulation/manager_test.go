@@ -74,13 +74,7 @@ func TestManagerSubscribeAndEvents(t *testing.T) {
 	}
 	defer unsubscribe()
 
-	sawSnapshot := len(backlog) > 0
-	for _, evt := range backlog {
-		if evt.Type != world.EventTypeTick {
-			t.Fatalf("expected only tick events from an agent-less run, got %s", evt.Type)
-		}
-	}
-
+	seen := backlog
 drain:
 	for {
 		select {
@@ -88,16 +82,30 @@ drain:
 			if !ok {
 				break drain
 			}
-			if evt.Type != world.EventTypeTick {
-				t.Fatalf("expected only tick events from an agent-less run, got %s", evt.Type)
-			}
-			sawSnapshot = true
+			seen = append(seen, evt)
 		case <-time.After(2 * time.Second):
 			t.Fatalf("timed out waiting for run to complete and close the channel")
 		}
 	}
-	if !sawSnapshot {
-		t.Fatalf("expected at least one tick snapshot event from the run")
+
+	// An agent-less run is just its lifecycle events around tick snapshots.
+	if len(seen) < 3 {
+		t.Fatalf("expected run_start, ticks and run_end, got %+v", seen)
+	}
+	for i, evt := range seen {
+		want := world.EventTypeTick
+		switch i {
+		case 0:
+			want = world.EventTypeRunStart
+		case len(seen) - 1:
+			want = world.EventTypeRunEnd
+		}
+		if evt.Type != want || evt.Seq != int64(i+1) {
+			t.Fatalf("event %d: expected %s with seq %d, got %s with seq %d", i, want, i+1, evt.Type, evt.Seq)
+		}
+	}
+	if reason := seen[len(seen)-1].Payload["reason"]; reason != world.RunEndCompleted {
+		t.Fatalf("expected a completed run, got reason %v", reason)
 	}
 
 	events, ok := m.Events(id)
@@ -255,5 +263,70 @@ func TestManagerShutdownTimesOutOnLongRun(t *testing.T) {
 	defer cancel()
 	if err := m.Shutdown(shutdownCtx); err == nil {
 		t.Fatalf("expected Shutdown to time out waiting for a 5s run")
+	}
+}
+
+// TestRunRecordSequencesAndDisconnectsSlowSubscribers verifies events are
+// numbered from 1, and that a subscriber that stops reading is closed rather
+// than left with a silent gap in the middle of its stream.
+func TestRunRecordSequencesAndDisconnectsSlowSubscribers(t *testing.T) {
+	rec := &runRecord{id: "r"}
+	_, live, unsubscribe := rec.subscribe()
+	defer unsubscribe()
+
+	for range subscriberBuffer + 5 {
+		rec.addEvent(world.Event{Type: world.EventTypeTick})
+	}
+
+	var want int64 = 1
+	for evt := range live { // terminates only if the channel was closed
+		if evt.Seq != want {
+			t.Fatalf("expected seq %d, got %d", want, evt.Seq)
+		}
+		want++
+	}
+	if want != subscriberBuffer+1 {
+		t.Fatalf("expected an unbroken prefix of %d events, got %d", subscriberBuffer, want-1)
+	}
+	if history := rec.eventsSnapshot(); len(history) != subscriberBuffer+5 {
+		t.Fatalf("expected full history to be kept, got %d", len(history))
+	}
+}
+
+// TestManagerDeleteEndsRunAsCancelled verifies subscribers to a deleted run
+// are told why it ended.
+func TestManagerDeleteEndsRunAsCancelled(t *testing.T) {
+	m := NewInMemoryManager(func(cfg EngineConfig) *Engine {
+		return &Engine{World: world.NewWorld(), Tick: cfg.Tick}
+	})
+	id, err := m.Start(context.Background(), EngineConfig{Tick: time.Millisecond}, time.Minute)
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	backlog, live, unsubscribe, ok := m.Subscribe(id)
+	if !ok {
+		t.Fatalf("subscribe: run %s not found", id)
+	}
+	defer unsubscribe()
+	m.Delete(id)
+
+	var last world.Event
+	if len(backlog) > 0 {
+		last = backlog[len(backlog)-1]
+	}
+	deadline := time.After(2 * time.Second)
+	for {
+		select {
+		case evt, ok := <-live:
+			if !ok {
+				if last.Type != world.EventTypeRunEnd || last.Payload["reason"] != world.RunEndCancelled {
+					t.Fatalf("expected a cancelled run_end, got %+v", last)
+				}
+				return
+			}
+			last = evt
+		case <-deadline:
+			t.Fatalf("timed out waiting for the cancelled run to close")
+		}
 	}
 }

@@ -1,0 +1,676 @@
+[
+  {
+    "seq": 1,
+    "id": "evt-run_start-1797940736446382000",
+    "world_id": "world-1",
+    "tick": 0,
+    "timestamp": "2026-12-22T11:58:56.446384Z",
+    "type": "run_start",
+    "actor_id": "",
+    "payload": {
+      "agents": [
+        {
+          "connected": true,
+          "credits": 10,
+          "energy": 100,
+          "goals": [],
+          "id": "a",
+          "location": "loc_default",
+          "name": "A",
+          "traits": {
+            "curiosity": 0,
+            "friendliness": 0
+          }
+        },
+        {
+          "connected": true,
+          "credits": 10,
+          "energy": 100,
+          "goals": [],
+          "id": "b",
+          "location": "loc_default",
+          "name": "B",
+          "traits": {
+            "curiosity": 0,
+            "friendliness": 0
+          }
+        }
+      ],
+      "duration_ms": 650,
+      "locations": [
+        {
+          "description": "A neutral starting point for all agents.",
+          "id": "loc_default",
+          "name": "Central Plaza"
+        },
+        {
+          "description": "Bustling area for trading and chatting.",
+          "id": "loc_market",
+          "name": "Marketplace"
+        },
+        {
+          "description": "A quiet green space for strolling.",
+          "id": "loc_park",
+          "name": "Park"
+        }
+      ],
+      "tick_ms": 100
+    }
+  },
+  {
+    "seq": 2,
+    "id": "evt-tick-0-1797940736446390000",
+    "world_id": "world-1",
+    "tick": 0,
+    "timestamp": "2026-12-22T11:58:56.446391Z",
+    "type": "tick",
+    "actor_id": "",
+    "payload": {
+      "snapshot": {
+        "agents": [
+          {
+            "credits": 10,
+            "energy": 100,
+            "id": "a",
+            "location": "loc_default",
+            "name": "A"
+          },
+          {
+            "credits": 10,
+            "energy": 100,
+            "id": "b",
+            "location": "loc_default",
+            "name": "B"
+          }
+        ],
+        "locations": [
+          {
+            "description": "A neutral starting point for all agents.",
+            "id": "loc_default",
+            "name": "Central Plaza"
+          },
+          {
+            "description": "Bustling area for trading and chatting.",
+            "id": "loc_market",
+            "name": "Marketplace"
+          },
+          {
+            "description": "A quiet green space for strolling.",
+            "id": "loc_park",
+            "name": "Park"
+          }
+        ],
+        "timestep": 0,
+        "world_id": "world-1"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "id": "evt-0-1797940736549604000",
+    "world_id": "world-1",
+    "tick": 0,
+    "timestamp": "2026-12-22T11:58:56.549615Z",
+    "type": "move",
+    "actor_id": "a",
+    "payload": {
+      "energy_after": 95,
+      "energy_before": 100,
+      "energy_delta": -5,
+      "location": "loc_market",
+      "message": "",
+      "reason": "heading to market",
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 4,
+    "id": "evt-0-1797940736549836000",
+    "world_id": "world-1",
+    "tick": 0,
+    "timestamp": "2026-12-22T11:58:56.549837Z",
+    "type": "move",
+    "actor_id": "b",
+    "payload": {
+      "energy_after": 95,
+      "energy_before": 100,
+      "energy_delta": -5,
+      "location": "loc_market",
+      "message": "",
+      "reason": "heading to market",
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 5,
+    "id": "evt-tick-1-1797940736549881000",
+    "world_id": "world-1",
+    "tick": 1,
+    "timestamp": "2026-12-22T11:58:56.549882Z",
+    "type": "tick",
+    "actor_id": "",
+    "payload": {
+      "snapshot": {
+        "agents": [
+          {
+            "credits": 10,
+            "energy": 95,
+            "id": "a",
+            "location": "loc_market",
+            "name": "A"
+          },
+          {
+            "credits": 10,
+            "energy": 95,
+            "id": "b",
+            "location": "loc_market",
+            "name": "B"
+          }
+        ],
+        "locations": [
+          {
+            "description": "A neutral starting point for all agents.",
+            "id": "loc_default",
+            "name": "Central Plaza"
+          },
+          {
+            "description": "Bustling area for trading and chatting.",
+            "id": "loc_market",
+            "name": "Marketplace"
+          },
+          {
+            "description": "A quiet green space for strolling.",
+            "id": "loc_park",
+            "name": "Park"
+          }
+        ],
+        "timestep": 1,
+        "world_id": "world-1"
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "id": "evt-1-1797940736648902000",
+    "world_id": "world-1",
+    "tick": 1,
+    "timestamp": "2026-12-22T11:58:56.648906Z",
+    "type": "trade",
+    "actor_id": "a",
+    "target_id": "b",
+    "payload": {
+      "actor_credits": 9,
+      "credits_transferred": 1,
+      "energy_after": 92,
+      "energy_before": 95,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with b at market",
+      "target_credits": 11,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 7,
+    "id": "evt-1-1797940736648975000",
+    "world_id": "world-1",
+    "tick": 1,
+    "timestamp": "2026-12-22T11:58:56.648976Z",
+    "type": "trade",
+    "actor_id": "b",
+    "target_id": "a",
+    "payload": {
+      "actor_credits": 10,
+      "credits_transferred": 1,
+      "energy_after": 92,
+      "energy_before": 95,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with a at market",
+      "target_credits": 10,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 8,
+    "id": "evt-tick-2-1797940736649012000",
+    "world_id": "world-1",
+    "tick": 2,
+    "timestamp": "2026-12-22T11:58:56.649013Z",
+    "type": "tick",
+    "actor_id": "",
+    "payload": {
+      "snapshot": {
+        "agents": [
+          {
+            "credits": 10,
+            "energy": 92,
+            "id": "a",
+            "location": "loc_market",
+            "name": "A"
+          },
+          {
+            "credits": 10,
+            "energy": 92,
+            "id": "b",
+            "location": "loc_market",
+            "name": "B"
+          }
+        ],
+        "locations": [
+          {
+            "description": "A neutral starting point for all agents.",
+            "id": "loc_default",
+            "name": "Central Plaza"
+          },
+          {
+            "description": "Bustling area for trading and chatting.",
+            "id": "loc_market",
+            "name": "Marketplace"
+          },
+          {
+            "description": "A quiet green space for strolling.",
+            "id": "loc_park",
+            "name": "Park"
+          }
+        ],
+        "timestep": 2,
+        "world_id": "world-1"
+      }
+    }
+  },
+  {
+    "seq": 9,
+    "id": "evt-2-1797940736748873000",
+    "world_id": "world-1",
+    "tick": 2,
+    "timestamp": "2026-12-22T11:58:56.748876Z",
+    "type": "trade",
+    "actor_id": "a",
+    "target_id": "b",
+    "payload": {
+      "actor_credits": 9,
+      "credits_transferred": 1,
+      "energy_after": 89,
+      "energy_before": 92,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with b at market",
+      "target_credits": 11,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 10,
+    "id": "evt-2-1797940736748939000",
+    "world_id": "world-1",
+    "tick": 2,
+    "timestamp": "2026-12-22T11:58:56.74894Z",
+    "type": "trade",
+    "actor_id": "b",
+    "target_id": "a",
+    "payload": {
+      "actor_credits": 10,
+      "credits_transferred": 1,
+      "energy_after": 89,
+      "energy_before": 92,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with a at market",
+      "target_credits": 10,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 11,
+    "id": "evt-tick-3-1797940736748982000",
+    "world_id": "world-1",
+    "tick": 3,
+    "timestamp": "2026-12-22T11:58:56.748984Z",
+    "type": "tick",
+    "actor_id": "",
+    "payload": {
+      "snapshot": {
+        "agents": [
+          {
+            "credits": 10,
+            "energy": 89,
+            "id": "a",
+            "location": "loc_market",
+            "name": "A"
+          },
+          {
+            "credits": 10,
+            "energy": 89,
+            "id": "b",
+            "location": "loc_market",
+            "name": "B"
+          }
+        ],
+        "locations": [
+          {
+            "description": "A neutral starting point for all agents.",
+            "id": "loc_default",
+            "name": "Central Plaza"
+          },
+          {
+            "description": "Bustling area for trading and chatting.",
+            "id": "loc_market",
+            "name": "Marketplace"
+          },
+          {
+            "description": "A quiet green space for strolling.",
+            "id": "loc_park",
+            "name": "Park"
+          }
+        ],
+        "timestep": 3,
+        "world_id": "world-1"
+      }
+    }
+  },
+  {
+    "seq": 12,
+    "id": "evt-3-1797940736850340000",
+    "world_id": "world-1",
+    "tick": 3,
+    "timestamp": "2026-12-22T11:58:56.850343Z",
+    "type": "trade",
+    "actor_id": "a",
+    "target_id": "b",
+    "payload": {
+      "actor_credits": 9,
+      "credits_transferred": 1,
+      "energy_after": 86,
+      "energy_before": 89,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with b at market",
+      "target_credits": 11,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 13,
+    "id": "evt-3-1797940736850424000",
+    "world_id": "world-1",
+    "tick": 3,
+    "timestamp": "2026-12-22T11:58:56.850425Z",
+    "type": "trade",
+    "actor_id": "b",
+    "target_id": "a",
+    "payload": {
+      "actor_credits": 10,
+      "credits_transferred": 1,
+      "energy_after": 86,
+      "energy_before": 89,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with a at market",
+      "target_credits": 10,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 14,
+    "id": "evt-tick-4-1797940736850459000",
+    "world_id": "world-1",
+    "tick": 4,
+    "timestamp": "2026-12-22T11:58:56.85046Z",
+    "type": "tick",
+    "actor_id": "",
+    "payload": {
+      "snapshot": {
+        "agents": [
+          {
+            "credits": 10,
+            "energy": 86,
+            "id": "a",
+            "location": "loc_market",
+            "name": "A"
+          },
+          {
+            "credits": 10,
+            "energy": 86,
+            "id": "b",
+            "location": "loc_market",
+            "name": "B"
+          }
+        ],
+        "locations": [
+          {
+            "description": "A neutral starting point for all agents.",
+            "id": "loc_default",
+            "name": "Central Plaza"
+          },
+          {
+            "description": "Bustling area for trading and chatting.",
+            "id": "loc_market",
+            "name": "Marketplace"
+          },
+          {
+            "description": "A quiet green space for strolling.",
+            "id": "loc_park",
+            "name": "Park"
+          }
+        ],
+        "timestep": 4,
+        "world_id": "world-1"
+      }
+    }
+  },
+  {
+    "seq": 15,
+    "id": "evt-4-1797940736948558000",
+    "world_id": "world-1",
+    "tick": 4,
+    "timestamp": "2026-12-22T11:58:56.948562Z",
+    "type": "trade",
+    "actor_id": "a",
+    "target_id": "b",
+    "payload": {
+      "actor_credits": 9,
+      "credits_transferred": 1,
+      "energy_after": 83,
+      "energy_before": 86,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with b at market",
+      "target_credits": 11,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 16,
+    "id": "evt-4-1797940736948618000",
+    "world_id": "world-1",
+    "tick": 4,
+    "timestamp": "2026-12-22T11:58:56.948619Z",
+    "type": "trade",
+    "actor_id": "b",
+    "target_id": "a",
+    "payload": {
+      "actor_credits": 10,
+      "credits_transferred": 1,
+      "energy_after": 83,
+      "energy_before": 86,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with a at market",
+      "target_credits": 10,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 17,
+    "id": "evt-tick-5-1797940736948654000",
+    "world_id": "world-1",
+    "tick": 5,
+    "timestamp": "2026-12-22T11:58:56.948655Z",
+    "type": "tick",
+    "actor_id": "",
+    "payload": {
+      "snapshot": {
+        "agents": [
+          {
+            "credits": 10,
+            "energy": 83,
+            "id": "a",
+            "location": "loc_market",
+            "name": "A"
+          },
+          {
+            "credits": 10,
+            "energy": 83,
+            "id": "b",
+            "location": "loc_market",
+            "name": "B"
+          }
+        ],
+        "locations": [
+          {
+            "description": "A neutral starting point for all agents.",
+            "id": "loc_default",
+            "name": "Central Plaza"
+          },
+          {
+            "description": "Bustling area for trading and chatting.",
+            "id": "loc_market",
+            "name": "Marketplace"
+          },
+          {
+            "description": "A quiet green space for strolling.",
+            "id": "loc_park",
+            "name": "Park"
+          }
+        ],
+        "timestep": 5,
+        "world_id": "world-1"
+      }
+    }
+  },
+  {
+    "seq": 18,
+    "id": "evt-5-1797940737050172000",
+    "world_id": "world-1",
+    "tick": 5,
+    "timestamp": "2026-12-22T11:58:57.050178Z",
+    "type": "trade",
+    "actor_id": "a",
+    "target_id": "b",
+    "payload": {
+      "actor_credits": 9,
+      "credits_transferred": 1,
+      "energy_after": 80,
+      "energy_before": 83,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with b at market",
+      "target_credits": 11,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 19,
+    "id": "evt-5-1797940737050263000",
+    "world_id": "world-1",
+    "tick": 5,
+    "timestamp": "2026-12-22T11:58:57.050265Z",
+    "type": "trade",
+    "actor_id": "b",
+    "target_id": "a",
+    "payload": {
+      "actor_credits": 10,
+      "credits_transferred": 1,
+      "energy_after": 80,
+      "energy_before": 83,
+      "energy_delta": -3,
+      "location": "",
+      "message": "",
+      "reason": "trading with a at market",
+      "target_credits": 10,
+      "tool": "",
+      "tool_args": null
+    }
+  },
+  {
+    "seq": 20,
+    "id": "evt-tick-6-1797940737050304000",
+    "world_id": "world-1",
+    "tick": 6,
+    "timestamp": "2026-12-22T11:58:57.050305Z",
+    "type": "tick",
+    "actor_id": "",
+    "payload": {
+      "snapshot": {
+        "agents": [
+          {
+            "credits": 10,
+            "energy": 80,
+            "id": "a",
+            "location": "loc_market",
+            "name": "A"
+          },
+          {
+            "credits": 10,
+            "energy": 80,
+            "id": "b",
+            "location": "loc_market",
+            "name": "B"
+          }
+        ],
+        "locations": [
+          {
+            "description": "A neutral starting point for all agents.",
+            "id": "loc_default",
+            "name": "Central Plaza"
+          },
+          {
+            "description": "Bustling area for trading and chatting.",
+            "id": "loc_market",
+            "name": "Marketplace"
+          },
+          {
+            "description": "A quiet green space for strolling.",
+            "id": "loc_park",
+            "name": "Park"
+          }
+        ],
+        "timestep": 6,
+        "world_id": "world-1"
+      }
+    }
+  },
+  {
+    "seq": 21,
+    "id": "evt-run_end-1797940737097560000",
+    "world_id": "world-1",
+    "tick": 6,
+    "timestamp": "2026-12-22T11:58:57.097568Z",
+    "type": "run_end",
+    "actor_id": "",
+    "payload": {
+      "reason": "completed"
+    }
+  }
+]
