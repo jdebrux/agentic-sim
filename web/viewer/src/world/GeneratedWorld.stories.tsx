@@ -12,6 +12,10 @@ export const Day = meta.story({})
 export const Night = meta.story({ args: { mode: 'night' } })
 export const OtherSeed = meta.story({ args: { seed: 7 } })
 
+export const Market = meta.story({ args: { focus: 'market' } })
+export const Park = meta.story({ args: { focus: 'park' } })
+export const ParkNight = meta.story({ args: { focus: 'park', mode: 'night' } })
+
 export const Renders = meta.story({
   args: { animate: false },
   play: async ({ canvas, userEvent }) => {

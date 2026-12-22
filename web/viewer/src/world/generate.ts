@@ -275,6 +275,8 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
 /** Tiles in front of a path, each way, that stay clear of anything tall. */
 export const VERGE = 2
 export const TALL: ReadonlySet<Decoration> = new Set(['tree', 'pine', 'blossom'])
+/** Tiles around a landmark that stay clear of anything tall, so it can be seen. */
+const CLEARING = 2
 
 function plant(
   seed: number,
@@ -290,6 +292,14 @@ function plant(
     }
   }
 
+  const hemmed = new Set<number>()
+  for (const b of built) {
+    const at = pointOf(b)
+    for (let dc = -CLEARING; dc <= CLEARING; dc++) {
+      for (let dr = -CLEARING; dr <= CLEARING; dr++) hemmed.add(indexOf({ col: at.col + dc, row: at.row + dr }))
+    }
+  }
+
   const decorations: World['decorations'] = []
   const planted = new Set<number>()
   tiles.forEach((tile, i) => {
@@ -301,7 +311,7 @@ function plant(
     if (!kind) return
     // Trees MUST NOT stand on neighbouring tiles, or a wood reads as a wall.
     const crowded = (col > 0 && planted.has(i - 1)) || planted.has(i - WORLD_TILES)
-    if (TALL.has(kind) && (verge.has(i) || crowded)) return
+    if (TALL.has(kind) && (verge.has(i) || crowded || hemmed.has(i))) return
     if (TALL.has(kind)) planted.add(i)
     // Offsets MUST stay under half a tile: draw order relies on it.
     const dx = 2 + Math.floor(random(seed + 42, col, row) * 2)

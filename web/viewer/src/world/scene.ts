@@ -2,9 +2,9 @@
 
 import { lookFor } from '../art/creature'
 import { CREATURE_BOX, creatureRuns, IDLE_FRAMES } from '../art/drawCreature'
-import { PARK, PARK_PROPS, PLAZA, PLAZA_PROPS, type Placement } from '../art/layout'
+import { LIGHTS, PARK_PROPS, PARK_TERRAIN, PLAZA_PROPS, PLAZA_TERRAIN, type Placement } from '../art/landmarks'
 import { ITEMS, LAMPS, lightPool, MARKET_ORIGIN, TERRAIN } from '../art/market'
-import { BUSH, LAMP_POST, TREE_MODEL } from '../art/marketModels'
+import { BUSH, TREE_MODEL } from '../art/marketModels'
 import { PALETTES, type Palette } from '../art/palette'
 import { colourOf, type Run } from '../art/pixels'
 import { type Model, renderModel } from '../art/solid'
@@ -27,8 +27,8 @@ export type Mode = 'day' | 'night'
 
 export const LANDMARKS: readonly Landmark[] = [
   { id: 'market', terrain: TERRAIN },
-  { id: 'plaza', terrain: PLAZA.terrain },
-  { id: 'park', terrain: PARK.terrain },
+  { id: 'plaza', terrain: PLAZA_TERRAIN },
+  { id: 'park', terrain: PARK_TERRAIN },
 ]
 
 export interface Picture {
@@ -169,7 +169,7 @@ function lamps({ origins }: World) {
     level: LANDMARK_LEVEL[id],
   })
   const posts = (id: 'plaza' | 'park', props: readonly Placement[]) =>
-    props.filter(([model]) => model === LAMP_POST).map(([, x, y]) => within(id, x, y))
+    props.filter(([model]) => LIGHTS.has(model)).map(([, x, y]) => within(id, x, y))
   return [
     ...LAMPS.map(([x, y]) => within('market', x, y)),
     ...posts('plaza', PLAZA_PROPS),

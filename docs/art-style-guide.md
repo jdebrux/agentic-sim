@@ -45,6 +45,16 @@ The generator gives each tile a height and a ground type, and nothing else.
   in the middle. Each shows a lit face and a shaded face, with no joint lines.
   Waterfalls fade out a short way down.
 
+Each area has one landmark and reads at a glance:
+
+| Area | Landmark | Around it |
+|---|---|---|
+| Market | Inn | Shop, stalls, fountain, harbour |
+| Plaza | Clock tower | Café, parasol tables, statue, notice board, flower cart, hedges |
+| Park | Pagoda on the pond | Tea house, torii, arched bridge, lanterns, rock garden |
+
+Walks through a landmark MUST stay clear of props. Trees keep two tiles back.
+
 The same seed MUST give the same world. Terrain between landmarks is scenery:
 the simulation knows only the three locations.
 

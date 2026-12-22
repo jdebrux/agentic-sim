@@ -3,7 +3,7 @@ import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { PALETTES } from '../art/palette'
 import { useStep } from '../art/useStep'
 import { PixelStage } from '../pixi/PixelStage'
-import { LANDMARK_LEVEL } from './generate'
+import { LANDMARK_LEVEL, type Landmark } from './generate'
 import { buildScene, type Mode, type Picture, point, type Scene } from './scene'
 
 export const VIEW = { width: 640, height: 360 } as const
@@ -38,19 +38,30 @@ function useScene(seed: number, mode: Mode) {
   return baked
 }
 
-function startingCamera({ world }: Scene) {
-  const { col, row } = world.origins.plaza
-  const middle = point(col * 8 + 32, row * 8 + 32, LANDMARK_LEVEL.plaza)
+/** Half of each landmark's size, in voxels. */
+const HALF = { market: 44, plaza: 32, park: 44 } as const
+
+function startingCamera({ world }: Scene, focus: Landmark['id']) {
+  const { col, row } = world.origins[focus]
+  const middle = point(col * 8 + HALF[focus], row * 8 + HALF[focus], LANDMARK_LEVEL[focus])
   return { x: middle.x - VIEW.width / 2, y: middle.y - VIEW.height / 2 }
 }
 
 const clamp = (value: number, max: number) => Math.round(Math.max(0, Math.min(max, value)))
 
-export function GeneratedWorld({ seed, mode, animate }: { seed: number; mode: Mode; animate: boolean }) {
+interface Props {
+  seed: number
+  mode: Mode
+  animate: boolean
+  /** The landmark in view before the map is first moved. */
+  focus?: Landmark['id']
+}
+
+export function GeneratedWorld({ seed, mode, animate, focus = 'plaza' }: Props) {
   const { scene, draw, ground, standing } = useScene(seed, mode)
   const step = useStep(animate, 50)
   const [moved, setMoved] = useState<{ x: number; y: number }>()
-  const camera = moved ?? startingCamera(scene)
+  const camera = moved ?? startingCamera(scene, focus)
   const drag = useRef<{ x: number; y: number }>(null)
 
   const pan = (dx: number, dy: number) =>
