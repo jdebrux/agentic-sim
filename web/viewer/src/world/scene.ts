@@ -188,7 +188,7 @@ function walkers(world: World, palette: Palette): Scene['walkers'] {
         image: picture.image,
         x: foot.x - CREATURE_BOX.width / 2 + picture.x,
         y: foot.y - 22 + picture.y,
-        depth: at.x + at.y,
+        depth: at.x + at.y - 1,
       }
     })
 }
@@ -250,15 +250,21 @@ export function buildScene(seed: number, mode: Mode): Scene {
       if (level < 2 || kind === 'void' || kind === 'bridge') continue
       const block = baked(`${kind}-${level}`, () => blockRuns(GROUND[kind], -16, 0, (level - 1) * ELEVATION))
       const top = point(col * 8, row * 8, level)
-      put(block, top.x, top.y, (col + row) * 8 + 7)
+      // Behind everything on its own tile, in front of everything on the tiles behind.
+      put(block, top.x, top.y, (col + row) * 8 - 0.5)
     }
   }
 
   for (const { kind, col, row, dx, dy } of world.decorations) {
     const model = DECORATIONS[kind]
-    const x = col * 8 + (kind === 'flowers' ? 0 : dx)
-    const y = row * 8 + (kind === 'flowers' ? 0 : dy)
-    stand(model, x, y, tileAt(world, col, row).level)
+    const flat = kind === 'flowers'
+    const at = point(col * 8 + (flat ? 0 : dx), row * 8 + (flat ? 0 : dy), tileAt(world, col, row).level)
+    put(
+      baked(model, () => renderModel(model)),
+      at.x,
+      at.y,
+      (col + row) * 8 + (flat ? 4 : dx + dy),
+    )
   }
 
   const furnish = (id: 'plaza' | 'park', props: readonly Placement[]) => {

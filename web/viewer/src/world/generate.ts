@@ -3,10 +3,13 @@
  * happens here, so the generator can move server-side unchanged in shape.
  */
 import { noise, random } from './noise'
+import { groups, isThick, trim } from './smooth'
 
 export const WORLD_TILES = 40
 /** How far blossom reaches from the middle of the park, in tiles. */
 export const GROVE_REACH = 10
+export const SMALLEST_POND = 6
+export const SMALLEST_HILL = 12
 
 export type Kind =
   'void' | 'water' | 'shore' | 'meadow' | 'forest' | 'grove' | 'hill' | 'peak' | 'cobble' | 'road' | 'bridge'
@@ -60,8 +63,9 @@ function natural(seed: number, col: number, row: number): Tile {
   const height = noise(seed + 20, col / 9, row / 9)
   const damp = noise(seed + 30, col / 7, row / 7)
   if (height < 0.33) return { kind: 'water', level: 0 }
-  if (height > 0.71) return { kind: 'peak', level: 5 }
-  if (height > 0.61) return { kind: 'hill', level: 3 }
+  if (height > 0.73) return { kind: 'peak', level: 4 }
+  if (height > 0.67) return { kind: 'hill', level: 3 }
+  if (height > 0.61) return { kind: 'hill', level: 2 }
   if (damp > 0.57) return { kind: 'forest', level: 1 }
   if (damp < 0.36) return { kind: 'grove', level: 1 }
   return { kind: 'meadow', level: 1 }
@@ -125,6 +129,98 @@ function line(from: Point, to: Point): Point[] {
   }))
 }
 
+const MEADOW: Tile = { kind: 'meadow', level: 1 }
+const VOID: Tile = { kind: 'void', level: 0 }
+
+/** Trims spurs and slivers from the coast, fills narrow gaps and drops loose islets. */
+function tidyCoast(tiles: Tile[], fixed: ReadonlySet<number>) {
+  const land = (i: number) => tiles[i]?.kind !== 'void'
+  const gap = (i: number) => tiles[i]?.kind === 'void' && !fixed.has(i)
+  for (let pass = 0; pass < 3; pass++) {
+    trim(WORLD_TILES, gap, (i) => {
+      tiles[i] = MEADOW
+    })
+    trim(
+      WORLD_TILES,
+      (i) => land(i) && !fixed.has(i),
+      (i) => {
+        tiles[i] = VOID
+      },
+    )
+  }
+  const [, ...loose] = groups(WORLD_TILES, land).sort((a, b) => b.length - a.length)
+  for (const i of loose.flat()) tiles[i] = VOID
+}
+
+/** Fills in puddles and one-tile channels, and sinks slivers of land left in the water. */
+function tidyWater(tiles: Tile[], fixed: ReadonlySet<number>) {
+  const water = (i: number) => tiles[i]?.kind === 'water'
+  const fill = (i: number) => {
+    tiles[i] = MEADOW
+  }
+  trim(WORLD_TILES, (i) => water(i) && !fixed.has(i), fill)
+  for (const pond of groups(WORLD_TILES, water)) {
+    if (pond.length < SMALLEST_POND) pond.forEach(fill)
+  }
+  trim(
+    WORLD_TILES,
+    (i) => !fixed.has(i) && !water(i) && tiles[i]?.kind !== 'void',
+    (i) => {
+      tiles[i] = { kind: 'water', level: 0 }
+    },
+  )
+}
+
+/** Fills one-tile pits and notches in high ground before anything is cut into it. */
+function fillPits(tiles: Tile[], fixed: ReadonlySet<number>) {
+  const level = (i: number) => tiles[i]?.level ?? 0
+  for (let height = 2; height <= 4; height++) {
+    trim(
+      WORLD_TILES,
+      (i) => !fixed.has(i) && level(i) >= 1 && level(i) < height && tiles[i]?.kind !== 'water',
+      (i) => {
+        tiles[i] = { kind: 'hill', level: height }
+      },
+    )
+  }
+}
+
+/**
+ * Lowers high ground until it climbs one level at a time and no rise is thin or
+ * small. It only ever lowers, so earlier clearings stay clear.
+ */
+function tidyHills(tiles: Tile[]) {
+  const height = tiles.map((tile) => tile.level)
+  const lower = (i: number, to: number) => {
+    height[i] = to
+  }
+  let before = ''
+  while (before !== height.join('')) {
+    before = height.join('')
+    for (let i = 0; i < height.length; i++) {
+      const col = i % WORLD_TILES
+      for (const n of [col > 0 ? i - 1 : -1, col < WORLD_TILES - 1 ? i + 1 : -1, i - WORLD_TILES, i + WORLD_TILES]) {
+        const beside = height[n]
+        if (beside !== undefined && (height[i] ?? 0) > Math.max(beside, 1) + 1) lower(i, Math.max(beside, 1) + 1)
+      }
+    }
+    for (let level = 2; level <= 4; level++) {
+      const high = (i: number) => (height[i] ?? 0) >= level
+      for (let i = 0; i < height.length; i++) {
+        if (high(i) && !isThick(WORLD_TILES, i, high)) lower(i, level - 1)
+      }
+      for (const hill of groups(WORLD_TILES, high)) {
+        if (hill.length < SMALLEST_HILL) for (const i of hill) lower(i, level - 1)
+      }
+    }
+  }
+  tiles.forEach((tile, i) => {
+    const level = height[i] ?? 0
+    if (level > 1) tiles[i] = { kind: level >= 4 ? 'peak' : 'hill', level }
+    else if (tile.level > 1) tiles[i] = MEADOW
+  })
+}
+
 export function generateWorld(seed: number, landmarks: readonly Landmark[]): World {
   const tiles = Array.from({ length: WORLD_TILES ** 2 }, (_, i) =>
     natural(seed, i % WORLD_TILES, Math.floor(i / WORLD_TILES)),
@@ -137,6 +233,8 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
     plaza: { col: 20 + jitter(seed, 3), row: 17 + jitter(seed, 4) },
     park: { col: 26 + jitter(seed, 5), row: 3 + jitter(seed, 6) },
   }
+
+  tidyCoast(tiles, new Set())
 
   // Level a margin around each landmark, then stamp it.
   const built = new Set<number>()
@@ -165,6 +263,10 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
     }
   }
 
+  tidyCoast(tiles, built)
+  tidyWater(tiles, built)
+  fillPits(tiles, built)
+
   const marketExit = { col: market.col + 12, row: market.row + 4 }
   const plazaWest = { col: plaza.col - 1, row: plaza.row + 4 }
   const plazaNorth = { col: plaza.col + 3, row: plaza.row - 1 }
@@ -173,7 +275,7 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
   const toPark = findPath(tiles, built, plazaNorth, parkExit)
   for (const { col, row } of [...toPlaza, ...toPark]) {
     const { kind } = tileAt({ tiles }, col, row)
-    set(col, row, { kind: kind === 'water' || kind === 'void' ? 'bridge' : 'road', level: 1 })
+    set(col, row, { kind: kind === 'water' ? 'bridge' : 'road', level: 1 })
   }
 
   // Keep the park's blossom special to the park.
@@ -189,7 +291,7 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
     for (let row = -5; row < terrain.length + 5; row++) {
       for (let col = -5; col < (terrain[0]?.length ?? 0) + 5; col++) {
         const tile = tileAt({ tiles }, at.col + col, at.row + row)
-        if (tile.level > 3) set(at.col + col, at.row + row, { kind: 'hill', level: 3 })
+        if (tile.level > 2) set(at.col + col, at.row + row, { kind: 'hill', level: 2 })
       }
     }
   }
@@ -218,17 +320,26 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
     }
   }
 
+  tidyHills(tiles)
+
   const decorations: World['decorations'] = []
+  const planted = new Set<number>()
   for (let row = 0; row < WORLD_TILES; row++) {
     for (let col = 0; col < WORLD_TILES; col++) {
       const i = row * WORLD_TILES + col
       if (built.has(i) || onRoute.has(i)) continue
-      const roll = random(seed + 40, col, row)
-      const pick = random(seed + 41, col, row)
-      const kind = decorate((tiles[i] as Tile).kind, roll, pick)
-      if (!kind || (verge.has(i) && TALL.has(kind))) continue
-      const dx = 2 + Math.floor(random(seed + 42, col, row) * 4)
-      const dy = 2 + Math.floor(random(seed + 43, col, row) * 4)
+      const { kind: ground } = tiles[i] as Tile
+      // Thick in the middle of a wood, thin at its edges.
+      const inside = [i - 1, i + 1, i - WORLD_TILES, i + WORLD_TILES].every((n) => tiles[n]?.kind === ground)
+      const kind = decorate(ground, random(seed + 40, col, row), random(seed + 41, col, row), inside)
+      if (!kind) continue
+      // Trees MUST NOT stand on neighbouring tiles, or a wood reads as a wall.
+      const crowded = (col > 0 && planted.has(i - 1)) || planted.has(i - WORLD_TILES)
+      if (TALL.has(kind) && (verge.has(i) || crowded)) continue
+      if (TALL.has(kind)) planted.add(i)
+      // Offsets MUST stay under half a tile: draw order relies on it.
+      const dx = 2 + Math.floor(random(seed + 42, col, row) * 2)
+      const dy = 2 + Math.floor(random(seed + 43, col, row) * 2)
       decorations.push({ kind, col, row, dx, dy })
     }
   }
@@ -236,8 +347,8 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
   return { seed, tiles, origins, decorations, route }
 }
 
-function decorate(kind: Kind, roll: number, pick: number): Decoration | null {
-  if (kind === 'forest') return roll < 0.6 ? (pick < 0.6 ? 'pine' : 'tree') : null
+function decorate(kind: Kind, roll: number, pick: number, inside: boolean): Decoration | null {
+  if (kind === 'forest') return roll < (inside ? 0.85 : 0.3) ? (pick < 0.6 ? 'pine' : 'tree') : null
   if (kind === 'grove') return roll < 0.28 ? 'blossom' : roll < 0.36 ? 'flowers' : null
   if (kind === 'meadow') return roll < 0.03 ? 'tree' : roll < 0.07 ? 'bush' : roll < 0.09 ? 'flowers' : null
   if (kind === 'hill') return roll < 0.2 ? 'pine' : roll < 0.32 ? 'rock' : null

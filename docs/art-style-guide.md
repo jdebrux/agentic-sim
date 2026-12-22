@@ -33,7 +33,9 @@ One floating island, generated from a seed (`web/viewer/src/world/generate.ts`).
 The market, plaza and park are hand-built and stamped onto it. Noise for height
 and moisture fills the rest with meadow, forest, blossom grove, hills and water.
 Roads join the landmarks, bridging any water. The same seed MUST give the same
-world. Terrain between landmarks is scenery: the simulation knows only the three
+world. Terrain is cleaned up so that nothing is one tile wide: no puddles, loose
+pillars or tiny hills, and high ground climbs one level at a time.
+Terrain between landmarks is scenery: the simulation knows only the three
 locations.
 
 ## Layer order, back to front

@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { GROVE_REACH, generateWorld, type Landmark, TALL, tileAt, VERGE, WORLD_TILES } from './generate'
+import {
+  GROVE_REACH,
+  generateWorld,
+  type Landmark,
+  SMALLEST_HILL,
+  SMALLEST_POND,
+  TALL,
+  tileAt,
+  VERGE,
+  WORLD_TILES,
+  type World,
+} from './generate'
+import { groups, isThick } from './smooth'
 
 const plot = (width: number, height: number) => Array.from({ length: height }, () => 'G'.repeat(width))
 const LANDMARKS: readonly Landmark[] = [
@@ -71,5 +83,54 @@ describe('generateWorld', () => {
       expect(world.decorations.filter((d) => TALL.has(d.kind) && hides(d.col, d.row))).toEqual([])
       expect(world.route.filter((p) => tileAt(world, p.col + 1, p.row + 1).level > 1)).toEqual([])
     }
+  })
+})
+
+describe('terrain clean-up', () => {
+  const worlds: World[] = SEEDS.map((seed) => generateWorld(seed, LANDMARKS))
+  const every = (check: (world: World) => unknown[]) =>
+    expect(worlds.flatMap((world) => check(world).map(() => world.seed))).toEqual([])
+
+  it('leaves one landmass, with no spurs or loose pillars', () => {
+    every((world) => {
+      const land = (i: number) => world.tiles[i]?.kind !== 'void'
+      const thin = world.tiles.map((_, i) => i).filter((i) => land(i) && !isThick(WORLD_TILES, i, land))
+      return [...groups(WORLD_TILES, land).slice(1), ...thin]
+    })
+  })
+
+  it('has no puddles', () => {
+    every((world) =>
+      groups(WORLD_TILES, (i) => ['water', 'bridge'].includes(world.tiles[i]?.kind ?? '')).filter(
+        (pond) => pond.length < SMALLEST_POND,
+      ),
+    )
+  })
+
+  it('has no tiny hills', () => {
+    every((world) =>
+      [2, 3, 4].flatMap((level) =>
+        groups(WORLD_TILES, (i) => (world.tiles[i]?.level ?? 0) >= level).filter((hill) => hill.length < SMALLEST_HILL),
+      ),
+    )
+  })
+
+  it('climbs one level at a time', () => {
+    every((world) =>
+      world.tiles.filter((tile, i) => {
+        const right = i % WORLD_TILES < WORLD_TILES - 1 ? world.tiles[i + 1] : undefined
+        return [right, world.tiles[i + WORLD_TILES]].some(
+          (other) => other && tile.level > 0 && other.level > 0 && Math.abs(tile.level - other.level) > 1,
+        )
+      }),
+    )
+  })
+
+  it('leaves no slivers of land standing in water', () => {
+    every((world) => {
+      const dry = (i: number) => !['void', 'water', 'bridge', 'road'].includes(world.tiles[i]?.kind ?? 'void')
+      const solid = (i: number) => dry(i) || world.tiles[i]?.kind === 'road'
+      return world.tiles.map((_, i) => i).filter((i) => dry(i) && !isThick(WORLD_TILES, i, solid))
+    })
   })
 })
