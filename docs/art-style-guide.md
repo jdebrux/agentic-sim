@@ -1,7 +1,7 @@
 # Art style guide
 
 Draft for sign-off. The live reference is Storybook under **Art / Style sheet**,
-**Art / Creatures** and **Art / Market square**.
+**Art / Creatures**, **Art / Market square** and **Art / World Map**.
 
 ## Grid and scale
 
@@ -26,6 +26,13 @@ deep shadows shared by every area. At most 32 colours per mood.
 - Night swaps the palette. Nothing is tinted or overlaid.
 - `glow` turns warm at night for windows and lanterns. Light pools are dithered
   in palette colours.
+
+## World layout
+
+Three floating islands in one sky: Marketplace upper left, Central Plaza below,
+Park upper right. Bridges run along the grid and join each pair of neighbours.
+An agent that changes location walks across them. The walk is animation only:
+the server moves it instantly.
 
 ## Layer order, back to front
 

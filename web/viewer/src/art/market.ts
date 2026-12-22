@@ -27,7 +27,7 @@ import { type Model, renderModel } from './solid'
 export const MARKET_SIZE = { width: 480, height: 270 } as const
 
 /** G grass, C cobble, P path, W water. Rows run down-left, columns down-right. */
-const TERRAIN = [
+export const TERRAIN = [
   'GGCCCCCCCGGG',
   'GCCCCCCCCCGG',
   'GCCCCCCCCCCG',
@@ -49,7 +49,8 @@ const BY_CODE: Record<string, Material> = {
 }
 
 /** Top vertex of tile (0, 0) at water level. */
-const ORIGIN = { x: 232, y: 62 }
+export const MARKET_ORIGIN = { x: 232, y: 62 }
+const ORIGIN = MARKET_ORIGIN
 const CLIFF = 14
 
 /** Screen position of a point in voxels; `level` 1 is land, 0 is water. */
@@ -61,16 +62,20 @@ const point = (x: number, y: number, level = 1) => ({
 const move = (runs: readonly Run[], by: { x: number; y: number }) =>
   runs.map((run) => ({ ...run, x: run.x + by.x, y: run.y + by.y }))
 
-function terrainRuns(): Run[] {
-  const cells = TERRAIN.flatMap((line, row) => [...line].map((code, col) => ({ code, col, row })))
+/** Ground tiles of one island, back to front. `at` places a voxel position on screen. */
+export function terrainRuns(
+  terrain: readonly string[],
+  at: (x: number, y: number, level: number) => { x: number; y: number },
+): Run[] {
+  const cells = terrain.flatMap((line, row) => [...line].map((code, col) => ({ code, col, row })))
   cells.sort((a, b) => a.col + a.row - (b.col + b.row))
   return cells.flatMap(({ code, col, row }) => {
     const level = code === 'W' ? 0 : 1
-    const top = point(col * 8, row * 8, level)
+    const top = at(col * 8, row * 8, level)
     const x = top.x - TILE_W / 2
     const runs = blockRuns(BY_CODE[code] ?? MATERIALS.water, x, top.y, CLIFF + level * ELEVATION)
     // Water spills over the island's front edge.
-    if (code === 'W' && row === TERRAIN.length - 1 && col % 3 !== 2) {
+    if (code === 'W' && row === terrain.length - 1 && col % 3 !== 2) {
       for (const dx of [3, 4, 9]) {
         const edge = top.y + TILE_H / 2 + Math.floor(dx / 2)
         for (let d = 1; d < CLIFF + 6; d++) runs.push({ x: x + dx, y: edge + d, w: 1, slot: 'waterLit' })
@@ -81,7 +86,7 @@ function terrainRuns(): Run[] {
 }
 
 /** A dithered pool of lantern light: whole pixels in a palette colour, never alpha. */
-function lightPool(cx: number, cy: number): Run[] {
+export function lightPool(cx: number, cy: number): Run[] {
   const runs: Run[] = []
   for (let dy = -6; dy <= 6; dy++) {
     for (let dx = -13; dx <= 13; dx++) {
@@ -160,7 +165,7 @@ const smoke: Item = {
 
 /** Sky details and ground, painted before everything else. */
 export function backgroundRuns(mode: 'day' | 'night'): Run[] {
-  let runs: Run[] = []
+  const runs: Run[] = []
   for (const [x, y, w] of [
     [26, 52, 46],
     [388, 40, 62],
@@ -171,7 +176,12 @@ export function backgroundRuns(mode: 'day' | 'night'): Run[] {
       runs.push({ x: row < 0 ? x + 8 : x, y: y + row, w: row < 0 ? w - 20 : w, slot: 'cloud' })
     }
   }
-  runs = runs.concat(terrainRuns())
+  return runs.concat(groundRuns(mode))
+}
+
+/** The island itself, with lantern light by night. */
+export function groundRuns(mode: 'day' | 'night'): Run[] {
+  const runs = terrainRuns(TERRAIN, point)
   if (mode === 'night') {
     for (const [x, y] of LAMPS) runs.push(...lightPool(point(x, y).x, point(x, y).y))
   }
@@ -188,7 +198,7 @@ export const ITEMS: readonly Item[] = [
   prop('stall-red', stall('red'), 10, 38, [12, 8]),
   prop('stall-blue', stall('blue'), 70, 48, [12, 8]),
   prop('tree-1', TREE_MODEL, 84, 8, [0, 0]),
-  prop('tree-2', TREE_MODEL, 94, 30, [0, 0]),
+  prop('tree-2', TREE_MODEL, 92, 66, [0, 0]),
   prop('tree-3', TREE_MODEL, 94, 14, [0, 0]),
   prop('tree-4', TREE_MODEL, 3, 52, [0, 0]),
   // The pier sits behind whatever stands on it.
