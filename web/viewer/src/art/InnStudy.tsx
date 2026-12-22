@@ -1,10 +1,12 @@
 import type { Graphics } from 'pixi.js'
 import { useCallback } from 'react'
+import { lookFor } from './creature'
+import { CREATURE_BOX, creatureRuns } from './drawCreature'
 import { INN } from './inn'
 import { PALETTES } from './palette'
-import { blockRuns, ELEVATION, MATERIALS, mapRuns, type Run, TILE_H, TILE_W } from './pixels'
+import { blockRuns, colourOf, ELEVATION, MATERIALS, mapRuns, type Run, TILE_H, TILE_W } from './pixels'
 import { renderModel } from './solid'
-import { CAST, characterRuns, HOUSE, LANTERN } from './sprites'
+import { HOUSE, LANTERN } from './sprites'
 
 export const STUDY_SIZE = { width: 240, height: 160 } as const
 
@@ -34,9 +36,8 @@ export function innRuns(): Run[] {
 
   runs.push(...move(renderModel(INN), ground(8, 2)))
 
-  const guest = CAST[0]
-  const door = ground(21, 22)
-  if (guest) runs.push(...characterRuns(guest, door.x - 5, door.y - 15))
+  const door = ground(19, 25)
+  runs.push(...creatureRuns(lookFor('anthropic', 'guest'), door.x - CREATURE_BOX.width / 2, door.y - 22))
   const lamp = ground(10, 28)
   runs.push(...mapRuns(LANTERN, lamp.x - 2, lamp.y - 10))
 
@@ -48,7 +49,7 @@ export function InnStudy({ mode }: { mode: 'day' | 'night' }) {
   const draw = useCallback(
     (g: Graphics) => {
       g.clear()
-      for (const run of innRuns()) g.rect(run.x, run.y, run.w, 1).fill(PALETTES[mode][run.slot])
+      for (const run of innRuns()) g.rect(run.x, run.y, run.w, 1).fill(colourOf(run.slot, PALETTES[mode]))
     },
     [mode],
   )

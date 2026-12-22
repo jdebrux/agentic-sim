@@ -1,11 +1,16 @@
-import type { Slot } from './palette'
+import type { Palette, Slot } from './palette'
+
+/** A palette slot (changes between day and night) or a fixed RGB colour. */
+export type Paint = Slot | number
+
+export const colourOf = (paint: Paint, palette: Palette): number => (typeof paint === 'number' ? paint : palette[paint])
 
 /** A horizontal run of one colour: the only primitive the art is drawn with. */
 export interface Run {
   x: number
   y: number
   w: number
-  slot: Slot
+  slot: Paint
 }
 
 /** A sprite drawn as text. Each character maps to a palette slot; '.' is transparent. */
@@ -72,6 +77,17 @@ export function blockRuns(material: Material, x: number, y: number, depth: numbe
       const face = col < TILE_W / 2 ? material.left : material.right
       runs.push({ x: x + col, y: y + bottom + d, w: 1, slot: d === depth ? 'ink' : face })
     }
+  }
+  return runs
+}
+
+/** Merges single pixels into horizontal runs, offset by (atX, atY). */
+export function toRuns(pixels: readonly { x: number; y: number; paint: Paint }[], atX = 0, atY = 0): Run[] {
+  const runs: Run[] = []
+  for (const { x, y, paint } of [...pixels].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const last = runs.at(-1)
+    if (last && last.y === atY + y && last.x + last.w === atX + x && last.slot === paint) last.w++
+    else runs.push({ x: atX + x, y: atY + y, w: 1, slot: paint })
   }
   return runs
 }

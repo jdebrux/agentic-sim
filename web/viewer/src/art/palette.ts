@@ -27,9 +27,6 @@ const DAY = {
   gold: 0xf2c14e,
   cream: 0xf6e7c8,
   blue: 0x4a6fa5,
-  skinLit: 0xf2c49b,
-  skinDeep: 0x9c6647,
-  hair: 0x5a3a2a,
   glow: 0x33709c, // windows and lanterns: dark glass by day
 }
 
@@ -63,9 +60,6 @@ export const PALETTES: Readonly<Record<'day' | 'night', Palette>> = {
     gold: 0xd99a45,
     cream: 0xb7a9a8,
     blue: 0x35497a,
-    skinLit: 0xb98a82,
-    skinDeep: 0x6f4a4c,
-    hair: 0x35243a,
     glow: 0xffd56a, // the warm window light that carries the night village
   },
 }

@@ -1,8 +1,10 @@
 import type { Graphics } from 'pixi.js'
 import { useCallback } from 'react'
+import { BRANDS, type Brand, lookFor } from './creature'
+import { CREATURE_BOX, creatureRuns } from './drawCreature'
 import { PALETTES, type Palette, type Slot } from './palette'
-import { blockRuns, ELEVATION, MATERIALS, type Material, mapRuns, type Run, TILE_H, TILE_W } from './pixels'
-import { CAST, characterRuns, HOUSE, LANTERN, TREE } from './sprites'
+import { blockRuns, colourOf, ELEVATION, MATERIALS, type Material, mapRuns, type Run, TILE_H, TILE_W } from './pixels'
+import { HOUSE, LANTERN, TREE } from './sprites'
 
 export const SHEET_SIZE = { width: 480, height: 270 } as const
 
@@ -47,15 +49,14 @@ interface Prop {
   width: number
 }
 
-const character = (index: number, col: number, row: number): Prop => ({
+const CAST = Object.keys(BRANDS) as Brand[]
+
+const creature = (brand: Brand, col: number, row: number): Prop => ({
   col,
   row,
-  width: 10,
-  height: 16,
-  draw: (x, y) => {
-    const look = CAST[index]
-    return look ? characterRuns(look, x, y) : []
-  },
+  width: CREATURE_BOX.width,
+  height: CREATURE_BOX.height - 2,
+  draw: (x, y) => creatureRuns(lookFor(brand, brand), x, y),
 })
 
 const PROPS: readonly Prop[] = [
@@ -63,9 +64,9 @@ const PROPS: readonly Prop[] = [
   { col: 0, row: 1, width: 16, height: 12, draw: (x, y) => mapRuns(TREE, x, y) },
   { col: 5, row: 2, width: 5, height: 11, draw: (x, y) => mapRuns(LANTERN, x, y) },
   { col: 1, row: 3, width: 5, height: 11, draw: (x, y) => mapRuns(LANTERN, x, y) },
-  character(0, 2, 2),
-  character(1, 4, 2),
-  character(2, 3, 4),
+  creature('anthropic', 2, 2),
+  creature('openai', 4, 2),
+  creature('google', 3, 4),
 ]
 
 /** A dithered pool of lantern light: whole pixels in a palette colour, never alpha. */
@@ -127,9 +128,9 @@ export function sheetRuns(mode: 'day' | 'night'): Run[] {
     runs.push(...prop.draw(x + TILE_W / 2 - Math.floor(prop.width / 2), y + TILE_H / 2 + 2 - prop.height))
   }
 
-  // The cast: every hairstyle, outfit and skin tone at true size.
-  CAST.forEach((look, i) => {
-    runs.push(...characterRuns(look, 20 + i * 18, 236))
+  // The designed cast at true size.
+  CAST.forEach((brand, i) => {
+    runs.push(...creatureRuns(lookFor(brand, brand), 12 + i * 28, 232))
   })
 
   return runs
@@ -140,7 +141,7 @@ export function StyleSheet({ mode }: { mode: 'day' | 'night' }) {
     (g: Graphics) => {
       const palette: Palette = PALETTES[mode]
       g.clear()
-      for (const run of sheetRuns(mode)) g.rect(run.x, run.y, run.w, 1).fill(palette[run.slot])
+      for (const run of sheetRuns(mode)) g.rect(run.x, run.y, run.w, 1).fill(colourOf(run.slot, palette))
     },
     [mode],
   )
