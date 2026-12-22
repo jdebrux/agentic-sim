@@ -21,7 +21,7 @@ import {
   type World,
 } from './generate'
 import { PINE, ROCK, WILDFLOWERS } from './natureModels'
-import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP } from './terrain'
+import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP, type Underside, underside } from './terrain'
 
 export type Mode = 'day' | 'night'
 
@@ -122,12 +122,16 @@ function terrainOf(world: World) {
     return world.built.has(row * WORLD_TILES + col) || kind === 'stairs' || kind === 'road'
   }
   const map = organic(cellAt, TILES, world.seed, straight)
+  const cells = WORLD_TILES * CUT
+  const under = underside(map, cells, cells, { x: MIDDLE, y: HEADROOM }, MIDDLE)
 
-  return (col: number, row: number) => {
+  const drawWith = (shape: Underside) => (col: number, row: number) => {
     const x = MIDDLE + (col - row) * (16 / CUT)
     const y = HEADROOM + (col + row) * (8 / CUT)
-    return cellRuns(map, col, row, x, y, MIDDLE)
+    return cellRuns(map, col, row, x, y, shape)
   }
+  // A tile redrawn to hide props MUST NOT hang rock over the ground in front of it.
+  return { ground: drawWith(under), occluder: drawWith({ middle: MIDDLE, base: () => 0 }) }
 }
 
 /** Runs for a square block of cells, far to near. */
@@ -230,7 +234,7 @@ export function buildScene(seed: number, mode: Mode): Scene {
     for (let cx = 0; cx < chunks; cx++) {
       const cy = sum - cx
       if (cy < 0 || cy >= chunks) continue
-      const runs = blockOfCells(draw, cx * CHUNK * CUT, cy * CHUNK * CUT, CHUNK * CUT)
+      const runs = blockOfCells(draw.ground, cx * CHUNK * CUT, cy * CHUNK * CUT, CHUNK * CUT)
       if (runs.length > 0) ground.push(bakeRuns(runs, palette))
     }
   }
@@ -279,7 +283,7 @@ export function buildScene(seed: number, mode: Mode): Scene {
         (behind) => behind.kind !== 'void' && level - behind.level >= 0.75,
       )
       if (!hides) continue
-      const runs = blockOfCells(draw, col * CUT, row * CUT, CUT)
+      const runs = blockOfCells(draw.occluder, col * CUT, row * CUT, CUT)
       // Behind everything on its own tile, in front of everything on the tiles behind.
       if (runs.length > 0) put(bakeRuns(runs, palette), 0, 0, (col + row) * 8 - 0.5)
     }

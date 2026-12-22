@@ -6,7 +6,7 @@ import type { Run } from '../art/pixels'
 import { type Model, renderModel } from '../art/solid'
 import { BLOSSOM_TREE } from '../art/worldModels'
 import { PINE, ROCK, WILDFLOWERS } from './natureModels'
-import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP } from './terrain'
+import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP, underside } from './terrain'
 
 export const HIGHLAND_SIZE = { width: 512, height: 448 } as const
 
@@ -160,13 +160,14 @@ export function highlandRuns(): Run[] {
   let runs: Run[] = []
   const cols = (GROUNDS[0]?.length ?? 0) * CUT
   const rows = GROUNDS.length * CUT
+  const under = underside(ground, cols, rows, ORIGIN, ORIGIN.x + (cols - rows) * (8 / CUT))
   for (let sum = 0; sum < cols + rows - 1; sum++) {
     for (let col = 0; col < cols; col++) {
       const row = sum - col
       if (row < 0 || row >= rows) continue
       const x = ORIGIN.x + (col - row) * (16 / CUT)
       const y = ORIGIN.y + sum * (8 / CUT)
-      runs = runs.concat(cellRuns(ground, col, row, x, y, ORIGIN.x + (cols - rows) * (8 / CUT)))
+      runs = runs.concat(cellRuns(ground, col, row, x, y, under))
     }
     for (const thing of things) if (thing.diagonal === sum) runs = runs.concat(thing.runs())
   }

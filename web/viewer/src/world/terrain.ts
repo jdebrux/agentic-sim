@@ -42,7 +42,63 @@ function face(material: Material, ground: Ground, lit: boolean, x: number): Slot
 /** Earth left on the island's outline below level 0, before bare rock starts. */
 const CRUST = 12
 
-const CHUNK = 20
+const CHUNK = 32
+/** How far, in pixels, the outline is averaged so the rock's lower edge stays calm. */
+const SMOOTHING = 32
+
+export interface Underside {
+  /** The screen x that divides the island's lit side from its shaded side. */
+  middle: number
+  /** The screen y where the rock ends in the pixel column at x. */
+  base: (x: number) => number
+}
+
+/**
+ * The shape under a map of cols×rows cells, drawn from the given origin. Its
+ * lower edge follows the outline loosely, not cell by cell.
+ */
+export function underside(
+  map: HeightMap,
+  cols: number,
+  rows: number,
+  origin: { x: number; y: number },
+  middle: number,
+): Underside {
+  // The lowest point of the outline in each pixel column, ignoring height.
+  const lowest = new Map<number, number>()
+  for (let col = 0; col < cols; col++) {
+    for (let row = 0; row < rows; row++) {
+      if (!map(col, row)) continue
+      for (let i = 0; i < WIDE; i++) {
+        const x = origin.x + (col - row) * (WIDE / 2) - WIDE / 2 + i
+        const y = origin.y + (col + row) * (TALL / 2) + TALL - 1
+        lowest.set(x, Math.max(y, lowest.get(x) ?? y))
+      }
+    }
+  }
+
+  const base = (x: number) => {
+    let sum = 0
+    let count = 0
+    for (let near = x - SMOOTHING; near <= x + SMOOTHING; near++) {
+      const y = lowest.get(near)
+      if (y === undefined) continue
+      sum += y
+      count++
+    }
+    const swell = Math.max(0, 1 - Math.abs(x - middle) / 480) * 28
+    return Math.round(sum / Math.max(1, count) + 36 + swell + random(17, Math.floor(x / CHUNK), 0) * 8)
+  }
+  const cache = new Map<number, number>()
+  return {
+    middle,
+    base: (x) => {
+      const y = cache.get(x) ?? base(x)
+      cache.set(x, y)
+      return y
+    },
+  }
+}
 /** One tile's worth of steps, climbing towards the back right. */
 export const STAIRS: Model = {
   from: [0, 0, 0],
@@ -96,11 +152,8 @@ export function organic(
   }
 }
 
-/**
- * One cell whose top vertex is at (x, y) on screen for level 0. `middle` is the
- * screen x that divides the island's lit side from its shaded side.
- */
-export function cellRuns(map: HeightMap, col: number, row: number, x: number, y: number, middle: number): Run[] {
+/** One cell whose top vertex is at (x, y) on screen for level 0. */
+export function cellRuns(map: HeightMap, col: number, row: number, x: number, y: number, under: Underside): Run[] {
   const cell = map(col, row)
   if (!cell) return []
   const runs: Run[] = []
@@ -120,16 +173,13 @@ export function cellRuns(map: HeightMap, col: number, row: number, x: number, y:
     }
 
     const front = lit ? frontLeft : frontRight
-    // Rock hangs in chunks of fixed screen width. Cells are too narrow to read as stone.
-    const chunk = Math.floor(px / CHUNK)
-    const swell = Math.max(0, 1 - Math.abs(px - middle) / 480) * 28
-    const hang =
-      20 + Math.round(swell + random(17, chunk, 0) * 16) + Math.floor(random(29, Math.floor(px / 8), 0) * 2) * 6
+    // An outline face reaches the rock's lower edge, and never less than its own crust.
     const crust = cell.level * STEP + CRUST + Math.floor(random(19, Math.floor(px / 8), 1) * 3) * 3
-    const depth = front ? (cell.level - front.level) * STEP : cell.level * STEP + CRUST + hang
+    const hanging = Math.max(crust + 4, under.base(px) - (top + TALL - 1 - edge))
+    const depth = front ? (cell.level - front.level) * STEP : hanging
     for (let d = 1; d <= depth; d++) {
       // The curved outline steps back and forth, so shading it by facing would stripe it.
-      const west = front ? lit : px < middle
+      const west = front ? lit : px < under.middle
       const rock = !front && d > crust && cell.ground !== 'water'
       const slot =
         !front && d === depth ? 'ink' : rock ? (west ? 'rock' : 'rockDark') : face(material, cell.ground, west, px)
