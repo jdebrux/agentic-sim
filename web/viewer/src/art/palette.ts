@@ -30,7 +30,7 @@ const DAY = {
   skinLit: 0xf2c49b,
   skinDeep: 0x9c6647,
   hair: 0x5a3a2a,
-  glow: 0xf6e7c8, // windows and lanterns: unlit cream by day
+  glow: 0x33709c, // windows and lanterns: dark glass by day
 }
 
 export type Slot = keyof typeof DAY

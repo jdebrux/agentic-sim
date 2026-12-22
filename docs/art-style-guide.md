@@ -35,3 +35,12 @@ characters and props sorted by depth, overhangs, light glow, labels and UI.
 
 Layers share one grid: body, then hair. Skin, hair style, hair colour, outfit
 and legs vary independently. Every sprite has an `ink` outline.
+
+## How art is made
+
+Assets are made by hand or in code. Image generators are for inspiration only.
+
+- **Buildings and props** are shape models (`web/viewer/src/art/solid.ts`): a
+  function from voxel to material, projected into exact isometric pixels with an
+  ink outline. One voxel is 2×2 px; a ground tile is 8×8 voxels. See `inn.ts`.
+- **Characters and organic details** are text pixel maps (`sprites.ts`).
