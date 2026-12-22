@@ -1,0 +1,14 @@
+.pixel-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.pixel-stage canvas {
+  display: block;
+  width: var(--stage-css-width);
+  height: var(--stage-css-height);
+  image-rendering: pixelated;
+}
