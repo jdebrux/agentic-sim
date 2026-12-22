@@ -1,7 +1,7 @@
 # Art style guide
 
-Draft for sign-off. The live reference is Storybook under **Art / Style sheet** and
-**Art / Creatures**.
+Draft for sign-off. The live reference is Storybook under **Art / Style sheet**,
+**Art / Creatures** and **Art / Market square**.
 
 ## Grid and scale
 

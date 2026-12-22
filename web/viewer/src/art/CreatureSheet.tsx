@@ -1,10 +1,11 @@
 import type { Graphics } from 'pixi.js'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { BRANDS, lookFor } from './creature'
-import { CREATURE_BOX, creatureRuns, IDLE_FRAMES } from './drawCreature'
+import { CREATURE_BOX, creatureRuns } from './drawCreature'
 import { textRuns, textWidth } from './font'
 import { PALETTES } from './palette'
 import { blockRuns, colourOf, ELEVATION, MATERIALS, type Run, TILE_W } from './pixels'
+import { useIdleFrame } from './useIdleFrame'
 
 export const CREATURE_SHEET_SIZE = { width: 320, height: 180 } as const
 
@@ -52,19 +53,6 @@ export function creatureSheetRuns(frame: number, stagger = 0): Run[] {
     }
   }
   return runs
-}
-
-const FRAME_MS = 180
-
-/** Steps through the idle cycle, holding still for people who prefer reduced motion. */
-function useIdleFrame(animate: boolean): number {
-  const [frame, setFrame] = useState(0)
-  useEffect(() => {
-    if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = setInterval(() => setFrame((f) => (f + 1) % IDLE_FRAMES), FRAME_MS)
-    return () => clearInterval(timer)
-  }, [animate])
-  return frame
 }
 
 export function CreatureSheet({ mode, animate }: { mode: 'day' | 'night'; animate: boolean }) {
