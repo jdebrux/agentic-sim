@@ -5,7 +5,7 @@
 import type { Slot } from '../art/palette'
 import { MATERIALS, type Material, type Run } from '../art/pixels'
 import type { Model } from '../art/solid'
-import { noise } from './noise'
+import { noise, random } from './noise'
 
 /** Pixels per level: a full cube on 32×16 tiles. */
 export const STEP = 16
@@ -37,6 +37,24 @@ const SURFACES: Record<Ground, Material> = {
 function face(material: Material, ground: Ground, lit: boolean, x: number): Slot {
   if (ground === 'water' && [4, 9].includes(((x % 16) + 16) % 16)) return 'waterLit'
   return lit ? material.left : material.right
+}
+
+/** Earth left on the island's outline below level 0, before bare rock starts. */
+const CRUST = 12
+
+const CHUNK = 20
+const COURSE = 14
+
+/** A pixel of bare rock: stacked stones, some set back in shadow, with dark joints between. */
+function stone(chunk: number, y: number, x: number, lit: boolean): Slot {
+  // Joints follow the island's isometric slope, and neighbouring chunks are offset.
+  const level = y - (lit ? 1 : -1) * Math.floor(x / 2) + Math.floor(random(31, chunk, 0) * COURSE)
+  const course = Math.floor(level / COURSE)
+  const joint = level - course * COURSE === 0 || x - chunk * CHUNK === 0
+  const recessed = random(23, chunk, course) < 0.3
+  if (joint) return lit ? 'rockDark' : 'shade'
+  if (recessed) return lit ? 'rockDark' : 'shade'
+  return lit ? 'rock' : 'rockDark'
 }
 
 /** One tile's worth of steps, climbing towards the back right. */
@@ -104,9 +122,6 @@ export function cellRuns(map: HeightMap, col: number, row: number, x: number, y:
   const top = y - cell.level * STEP
   const frontLeft = map(col, row + 1)
   const frontRight = map(col + 1, row)
-  // Varies slowly, so the underside waves instead of breaking into teeth.
-  const underside = 24 + Math.round(noise(14, col / 10, row / 10) * 24)
-
   for (let i = 0; i < WIDE; i++) {
     const px = x - WIDE / 2 + i
     const lit = i < WIDE / 2
@@ -119,10 +134,19 @@ export function cellRuns(map: HeightMap, col: number, row: number, x: number, y:
     }
 
     const front = lit ? frontLeft : frontRight
-    const depth = front ? (cell.level - front.level) * STEP : cell.level * STEP + underside
+    // Rock hangs in chunks of fixed screen width. Cells are too narrow to read as stone.
+    const chunk = Math.floor(px / CHUNK)
+    const swell = Math.max(0, 1 - Math.abs(px - middle) / 480) * 28
+    const hang =
+      20 + Math.round(swell + random(17, chunk, 0) * 16) + Math.floor(random(29, Math.floor(px / 8), 0) * 2) * 6
+    const crust = cell.level * STEP + CRUST + Math.floor(random(19, Math.floor(px / 8), 1) * 3) * 3
+    const depth = front ? (cell.level - front.level) * STEP : cell.level * STEP + CRUST + hang
     for (let d = 1; d <= depth; d++) {
       // The curved outline steps back and forth, so shading it by facing would stripe it.
-      const slot = !front && d === depth ? 'ink' : face(material, cell.ground, front ? lit : px < middle, px)
+      const west = front ? lit : px < middle
+      const rock = !front && d > crust && cell.ground !== 'water'
+      const slot =
+        !front && d === depth ? 'ink' : rock ? stone(chunk, d + top, px, west) : face(material, cell.ground, west, px)
       runs.push({ x: px, y: top + TALL - 1 - edge + d, w: 1, slot })
     }
   }

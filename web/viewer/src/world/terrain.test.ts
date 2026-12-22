@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellAt, GROUNDS, HIGHLAND_SIZE, highlandRuns, LEVELS } from './highland'
-import { CUT, organic } from './terrain'
+import { CUT, cellRuns, organic } from './terrain'
 
 const cells = GROUNDS.flatMap((line, row) => [...line].map((_, col) => ({ col, row, cell: cellAt(col, row) })))
 
@@ -47,4 +47,12 @@ describe('organic', () => {
     )
     expect(outside.filter(Boolean)).toEqual([])
   })
+})
+
+it('bare rock shows only on the outline of the island', () => {
+  const flat = () => ({ ground: 'grass' as const, level: 1 })
+  const slots = (map: Parameters<typeof cellRuns>[0]) => new Set(cellRuns(map, 0, 0, 0, 0, 0).map((run) => run.slot))
+
+  expect(slots((col, row) => (col === 0 && row === 0 ? flat() : undefined))).toContain('rockDark')
+  expect(slots(flat)).not.toContain('rockDark')
 })

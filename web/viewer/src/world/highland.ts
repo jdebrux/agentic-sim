@@ -8,7 +8,7 @@ import { BLOSSOM_TREE } from '../art/worldModels'
 import { PINE, ROCK, WILDFLOWERS } from './natureModels'
 import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP } from './terrain'
 
-export const HIGHLAND_SIZE = { width: 512, height: 416 } as const
+export const HIGHLAND_SIZE = { width: 512, height: 448 } as const
 
 /** Levels above water. Rows run down-left, columns down-right. */
 export const LEVELS = [

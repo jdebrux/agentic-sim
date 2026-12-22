@@ -56,7 +56,7 @@ export interface Scene {
 const CHUNK = 8
 const HEADROOM = 128
 export const MIDDLE = WORLD_TILES * 16
-const SIZE = { width: WORLD_TILES * 32, height: WORLD_TILES * 16 + HEADROOM + 64 }
+const SIZE = { width: WORLD_TILES * 32, height: WORLD_TILES * 16 + HEADROOM + 128 }
 
 /** Screen position of a world voxel on ground of the given level. */
 export const point = (x: number, y: number, level: number) => ({

@@ -41,6 +41,8 @@ The generator gives each tile a height and a ground type, and nothing else.
 - Borders wander off the tile grid. Landmarks, roads and stairs stay square.
 - The island has one rounded outline.
 - Terrain keeps the flat style: solid colour, sparse dots, plain earth sides.
+- Below a thin crust of earth, the island's outline is grey rock that hangs in
+  blocks of unequal length. Waterfalls run the full depth.
 
 The same seed MUST give the same world. Terrain between landmarks is scenery:
 the simulation knows only the three locations.
