@@ -56,3 +56,25 @@ func TestDecide(t *testing.T) {
 		})
 	}
 }
+
+func TestWander(t *testing.T) {
+	locations := []world.Location{{ID: "loc_park"}, {ID: "loc_default"}, {ID: "loc_market"}}
+	location := "loc_default"
+	visited := map[string]bool{}
+
+	for tick := range int64(9) {
+		action := Wander(world.WorldView{
+			Tick:      tick,
+			Self:      world.AgentState{ID: "a", Location: location},
+			Locations: locations,
+		})
+		if action.Type == world.ActionMove {
+			location = action.Location
+			visited[location] = true
+		}
+	}
+
+	if len(visited) != len(locations) {
+		t.Fatalf("expected a visit to every location, got %v", visited)
+	}
+}

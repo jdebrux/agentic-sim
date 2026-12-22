@@ -1,5 +1,6 @@
 // Command go-agent runs the deterministic rule-based A2A agent standalone,
 // so it can be pointed at a running simserver without any LLM or API key.
+// With WANDER=1 it tours the locations instead, which is better to watch.
 package main
 
 import (
@@ -21,7 +22,11 @@ func main() {
 	card := goagent.NewAgentCard(baseURL)
 
 	mux := http.NewServeMux()
-	goagent.Register(mux, card)
+	if os.Getenv("WANDER") == "1" {
+		goagent.RegisterRule(mux, card, goagent.Wander)
+	} else {
+		goagent.Register(mux, card)
+	}
 
 	addr := ":" + port
 	log.Printf("go-agent listening on %s, card at %s/.well-known/agent-card.json", addr, baseURL)
