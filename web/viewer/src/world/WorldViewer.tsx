@@ -1,6 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useStore } from 'zustand'
+import { createRunStore } from '../api/store'
+import { type Connect, watchRun } from '../api/watchRun'
 import { useDevicePixelRatio } from '../pixi/useDevicePixelRatio'
+import { placeAgents } from './agents'
 import { GeneratedWorld } from './GeneratedWorld'
+import { RunStatus } from './RunStatus'
 import { clampZoom, MAX_ZOOM, MIN_ZOOM, startingZoom, viewAt } from './zoom'
 
 /** Wheel travel for one zoom step. Trackpads send many small movements. */
@@ -8,8 +13,25 @@ const WHEEL_STEP = 100
 
 const BUTTON = { width: 32, height: 32, border: 0, background: '#14121c', color: '#f6e7c8', font: 'inherit' } as const
 
+interface Props {
+  seed: number
+  /** ID of the run to watch. Without one the island is empty. */
+  run?: string | undefined
+  /** Opens the event stream. Stories and tests replace it. */
+  connect?: Connect | undefined
+}
+
 /** The island filling its parent, with drag to pan and whole-number zoom. */
-export function WorldViewer({ seed }: { seed: number }) {
+export function WorldViewer({ seed, run, connect }: Props) {
+  const store = useMemo(() => createRunStore(), [])
+  const log = useStore(store, (state) => state.log)
+  const connection = useStore(store, (state) => state.connection)
+  const agents = useMemo(() => placeAgents(log), [log])
+
+  useEffect(() => {
+    if (run) return watchRun(store, run, connect)
+  }, [store, run, connect])
+
   const frame = useRef<HTMLDivElement>(null)
   const dpr = useDevicePixelRatio()
   const [size, setSize] = useState<{ width: number; height: number }>()
@@ -62,12 +84,14 @@ export function WorldViewer({ seed }: { seed: number }) {
         <GeneratedWorld
           seed={seed}
           mode="day"
-          animate={false}
+          animate
           demo={false}
+          agents={agents}
           scale={zoom}
           view={viewAt(size, dpr, zoom)}
         />
       )}
+      {run && <RunStatus connection={connection} tick={log.snapshots.at(-1)?.tick} agents={agents} />}
       <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4 }}>
         <button
           type="button"

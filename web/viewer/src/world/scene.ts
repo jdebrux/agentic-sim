@@ -2,6 +2,7 @@
 
 import { lookFor } from '../art/creature'
 import { CREATURE_BOX, creatureRuns, IDLE_FRAMES } from '../art/drawCreature'
+import { textRuns, textWidth } from '../art/font'
 import { LIGHTS, PARK_PROPS, PARK_TERRAIN, PLAZA_PROPS, PLAZA_TERRAIN, type Placement } from '../art/landmarks'
 import { ITEMS, LAMPS, lightPool, MARKET_ORIGIN, AGENTS as RESIDENTS, TERRAIN } from '../art/market'
 import { BUSH, TREE_MODEL } from '../art/marketModels'
@@ -50,6 +51,10 @@ export interface Scene {
   sprites: Sprite[]
   /** Creature positions and frames after `step` units of walking. */
   walkers: (step: number) => Sprite[]
+  /** A creature standing on a world voxel. */
+  creature: (model: string, id: string, x: number, y: number, level: number, step: number) => Sprite
+  /** A small sign hanging over a world voxel. */
+  sign: (text: string, x: number, y: number, level: number) => Sprite
   timings: { generate: number; bake: number }
 }
 
@@ -185,20 +190,55 @@ const AGENTS = [
   { id: 'wisher', model: 'gemini/pro', start: 0.6 },
 ] as const
 
-/** Creatures walking the route there and back, baked once per frame. */
-function walkers(world: World, palette: Palette): Scene['walkers'] {
+/** Longer location names are cut off, so one can't cover the island. */
+const SIGN_LENGTH = 20
+
+/** Creatures and signs, baked on first use and then shared. */
+function figures(palette: Palette) {
+  const cache = new Map<string, Picture>()
+  const baked = (key: string, runs: () => Run[]) => {
+    const picture = cache.get(key) ?? bakeRuns(runs(), palette)
+    cache.set(key, picture)
+    return picture
+  }
+
+  const creature: Scene['creature'] = (model, id, x, y, level, step) => {
+    const frame = Math.floor(step / 3) % IDLE_FRAMES
+    const picture = baked(JSON.stringify([model, id, frame]), () => creatureRuns(lookFor(model, id), 0, 0, frame))
+    const foot = point(x, y, level)
+    return {
+      image: picture.image,
+      x: foot.x - CREATURE_BOX.width / 2 + picture.x,
+      y: foot.y - 22 + picture.y,
+      depth: x + y - 1,
+    }
+  }
+
+  const sign: Scene['sign'] = (text, x, y, level) => {
+    const short = text.slice(0, SIGN_LENGTH)
+    const width = textWidth(short)
+    const picture = baked(`sign ${short}`, () => [
+      ...Array.from({ length: 9 }, (_, row): Run => ({ x: 0, y: row, w: width + 4, slot: 'ink' })),
+      ...textRuns(short, 2, 2, 'cream'),
+    ])
+    const foot = point(x, y, level)
+    // Signs are drawn over everything, or a building could hide one.
+    return { image: picture.image, x: foot.x - Math.floor(width / 2) - 2, y: foot.y - 36, depth: 10_000 }
+  }
+
+  return { creature, sign }
+}
+
+/** Sample creatures walking the route there and back. */
+function walkers(world: World, creature: Scene['creature']): Scene['walkers'] {
   const stops = world.route.map(({ col, row }) => ({ x: col * 8 + 4, y: row * 8 + 4 }))
   const legs = stops.slice(1).map((to, i) => {
     const from = stops[i] ?? to
     return { from, to, length: Math.abs(to.x - from.x) + Math.abs(to.y - from.y) }
   })
   const total = legs.reduce((sum, leg) => sum + leg.length, 0)
-  const frames = AGENTS.map(({ id, model }) =>
-    Array.from({ length: IDLE_FRAMES }, (_, frame) => bakeRuns(creatureRuns(lookFor(model, id), 0, 0, frame), palette)),
-  )
-
   return (step) =>
-    AGENTS.map(({ start }, agent) => {
+    AGENTS.map(({ id, model, start }) => {
       const lap = (start * total + step) % (total * 2)
       let left = lap > total ? total * 2 - lap : lap
       let at = stops[0] ?? { x: 0, y: 0 }
@@ -211,18 +251,11 @@ function walkers(world: World, palette: Palette): Scene['walkers'] {
         }
         left -= length
       }
-      const picture = frames[agent]?.[Math.floor(step / 3) % IDLE_FRAMES] as Picture
       const col = Math.floor(at.x / 8)
       const row = Math.floor(at.y / 8)
       const tile = tileAt(world, col, row)
       const climb = tile.kind === 'stairs' ? 1 - (at.y - row * 8) / 8 : 0
-      const foot = point(at.x, at.y, tile.level + climb)
-      return {
-        image: picture.image,
-        x: foot.x - CREATURE_BOX.width / 2 + picture.x,
-        y: foot.y - 22 + picture.y,
-        depth: at.x + at.y - 1,
-      }
+      return creature(model, id, at.x, at.y, tile.level + climb, step)
     })
 }
 
@@ -328,7 +361,8 @@ export function buildScene(seed: number, mode: Mode, residents = true): Scene {
     put(picture, origin.x - MARKET_ORIGIN.x, origin.y - MARKET_ORIGIN.y, item.depth + (market.col + market.row) * 8)
   }
 
-  const walk = walkers(world, palette)
+  const { creature, sign } = figures(palette)
+  const walk = walkers(world, creature)
   sprites.sort((a, b) => a.depth - b.depth)
   return {
     world,
@@ -336,6 +370,8 @@ export function buildScene(seed: number, mode: Mode, residents = true): Scene {
     ground,
     sprites,
     walkers: walk,
+    creature,
+    sign,
     timings: { generate: generated - started, bake: performance.now() - generated },
   }
 }

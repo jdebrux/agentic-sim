@@ -19,6 +19,8 @@ export default defineConfig({
   // Served by simserver at /ui/ (see internal/api/ui.go).
   base: '/ui/',
   plugins: [react()],
+  // Found late, a dependency is rebuilt mid-test and React is loaded twice.
+  optimizeDeps: { include: ['zustand', 'zustand/vanilla'] },
   server: {
     proxy: {
       '/simulate': SIMSERVER,

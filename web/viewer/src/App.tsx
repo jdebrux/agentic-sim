@@ -1,12 +1,14 @@
 import { WorldViewer } from './world/WorldViewer'
 
-/** `?seed=` picks another island. */
-const seed = Number(new URLSearchParams(window.location.search).get('seed')) || 1
+/** `?run=` picks the run to watch, and `?seed=` another island. */
+const query = new URLSearchParams(window.location.search)
+const seed = Number(query.get('seed')) || 1
+const run = query.get('run') ?? undefined
 
 export function App() {
   return (
     <main style={{ height: '100%' }}>
-      <WorldViewer seed={seed} />
+      <WorldViewer seed={seed} run={run} />
     </main>
   )
 }

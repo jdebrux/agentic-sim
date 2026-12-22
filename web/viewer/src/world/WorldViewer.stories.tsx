@@ -1,5 +1,7 @@
 import { expect, waitFor } from 'storybook/test'
 import preview from '../../.storybook/preview'
+import recording from '../api/__fixtures__/go-agent-run.json'
+import type { Connect } from '../api/watchRun'
 import { WorldViewer } from './WorldViewer'
 
 const meta = preview.meta({
@@ -32,3 +34,46 @@ export const Zooms = meta.story({
     await waitFor(() => expect(buffer()).toBeLessThan(before.buffer))
   },
 })
+
+/** Plays back a recorded run, so no server is needed. */
+const replay =
+  (events: readonly unknown[]): Connect =>
+  (_url, handlers) => {
+    handlers.open()
+    for (const event of events) handlers.message(JSON.stringify(event))
+    return () => {}
+  }
+
+const lost: Connect = (_url, handlers) => {
+  handlers.error(true)
+  return () => {}
+}
+
+export const RecordedRun = meta.story({
+  args: { run: 'recorded', connect: replay(recording) },
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Run ended'))
+    await expect(canvas.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'A is at loc_market',
+      'B is at loc_market',
+    ])
+  },
+})
+
+export const UnknownLocation = meta.story({
+  args: {
+    run: 'cave',
+    connect: replay([
+      {
+        seq: 1,
+        type: 'run_start',
+        payload: {
+          locations: [{ id: 'loc_cave', name: 'Old cave' }],
+          agents: [{ id: 'bat', name: 'Bat', location: 'loc_cave', connected: true }],
+        },
+      },
+    ]),
+  },
+})
+
+export const MissingRun = meta.story({ args: { run: 'gone', connect: lost } })

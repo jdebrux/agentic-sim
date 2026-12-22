@@ -3,11 +3,14 @@ import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { PALETTES } from '../art/palette'
 import { useStep } from '../art/useStep'
 import { PixelStage } from '../pixi/PixelStage'
+import type { Placed } from './agents'
 import { LANDMARK_LEVEL, type Landmark } from './generate'
 import { buildScene, type Mode, type Picture, point, type Scene } from './scene'
+import { spotAt } from './spots'
 
 export const VIEW = { width: 640, height: 360 } as const
 const STRIDE = 40
+const NOBODY: readonly Placed[] = []
 
 /**
  * The scene and one texture per baked image, shared by every sprite that shows
@@ -62,11 +65,22 @@ interface Props {
   scale?: number
   /** Shows sample creatures and build timings. */
   demo?: boolean
+  /** A run's agents, standing where it says they are. */
+  agents?: readonly Placed[]
 }
 
-export function GeneratedWorld({ seed, mode, animate, focus = 'plaza', view = VIEW, scale, demo = true }: Props) {
+export function GeneratedWorld({
+  seed,
+  mode,
+  animate,
+  focus = 'plaza',
+  view = VIEW,
+  scale,
+  demo = true,
+  agents = NOBODY,
+}: Props) {
   const { scene, draw, ground, standing } = useScene(seed, mode, demo)
-  const step = useStep(animate && demo, 50)
+  const step = useStep(animate && (demo || agents.length > 0), 50)
   // The camera is the middle of the view, so that zooming keeps it in place.
   const [moved, setMoved] = useState<{ x: number; y: number }>()
   const wanted = moved ?? focusPoint(scene, focus)
@@ -91,6 +105,20 @@ export function GeneratedWorld({ seed, mode, animate, focus = 'plaza', view = VI
     drag.current = { x: event.clientX, y: event.clientY }
     pan(dx, dy)
   }
+
+  const standingAgents = agents.flatMap(({ id, model, landmark, place, sign }, i) => {
+    const origin = scene.world.origins[landmark]
+    const [dx, dy] = spotAt(landmark, place)
+    const x = origin.col * 8 + dx
+    const y = origin.row * 8 + dy
+    const level = LANDMARK_LEVEL[landmark]
+    // Offset each creature's idle so a crowd doesn't move as one.
+    const creature = scene.creature(model, id, x, y, level, step + i * 7)
+    const drawn = [draw(`a${id}`, creature, creature.depth)]
+    if (!sign) return drawn
+    const label = scene.sign(sign, x, y, level)
+    return [...drawn, draw(`l${id}`, label, label.depth)]
+  })
 
   const { generate, bake } = scene.timings
   return (
@@ -127,6 +155,7 @@ export function GeneratedWorld({ seed, mode, animate, focus = 'plaza', view = VI
           <pixiContainer sortableChildren>
             {standing}
             {demo && scene.walkers(step).map((walker, i) => draw(`w${i}`, walker, walker.depth))}
+            {standingAgents}
           </pixiContainer>
         </pixiContainer>
       </PixelStage>
