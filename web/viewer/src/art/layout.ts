@@ -92,7 +92,6 @@ const PLAZA_LAMPS = [
 export const PLAZA_PROPS: readonly Placement[] = [
   [SIGNPOST, 40, 42],
   [TREE_MODEL, 56, 8],
-  [TREE_MODEL, 6, 60],
   [TREE_MODEL, 58, 58],
   [TREE_MODEL, 6, 8],
   [BENCH, 14, 44],

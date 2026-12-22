@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generateWorld, type Landmark, tileAt, WORLD_TILES } from './generate'
+import { GROVE_REACH, generateWorld, type Landmark, TALL, tileAt, VERGE, WORLD_TILES } from './generate'
 
 const plot = (width: number, height: number) => Array.from({ length: height }, () => 'G'.repeat(width))
 const LANDMARKS: readonly Landmark[] = [
@@ -47,6 +47,29 @@ describe('generateWorld', () => {
           expect(apart).toBe(true)
         }
       }
+    }
+  })
+
+  it('keeps blossom near the park', () => {
+    for (const seed of SEEDS) {
+      const world = generateWorld(seed, LANDMARKS)
+      const { park } = world.origins
+      const strays = world.tiles.filter(
+        (tile, i) =>
+          tile.kind === 'grove' &&
+          Math.hypot((i % WORLD_TILES) - park.col - 5, Math.floor(i / WORLD_TILES) - park.row - 5) > GROVE_REACH,
+      )
+      expect(strays).toEqual([])
+    }
+  })
+
+  it('puts nothing tall just in front of the route', () => {
+    for (const seed of SEEDS) {
+      const world = generateWorld(seed, LANDMARKS)
+      const hides = (col: number, row: number) =>
+        world.route.some((p) => col - p.col >= 0 && col - p.col <= VERGE && row - p.row >= 0 && row - p.row <= VERGE)
+      expect(world.decorations.filter((d) => TALL.has(d.kind) && hides(d.col, d.row))).toEqual([])
+      expect(world.route.filter((p) => tileAt(world, p.col + 1, p.row + 1).level > 1)).toEqual([])
     }
   })
 })

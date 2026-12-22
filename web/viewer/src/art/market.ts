@@ -98,7 +98,7 @@ export function lightPool(cx: number, cy: number): Run[] {
   return runs
 }
 
-const LAMPS = [
+export const LAMPS = [
   [34, 24],
   [58, 24],
   [14, 58],

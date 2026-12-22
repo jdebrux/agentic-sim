@@ -5,6 +5,8 @@
 import { noise, random } from './noise'
 
 export const WORLD_TILES = 40
+/** How far blossom reaches from the middle of the park, in tiles. */
+export const GROVE_REACH = 10
 
 export type Kind =
   'void' | 'water' | 'shore' | 'meadow' | 'forest' | 'grove' | 'hill' | 'peak' | 'cobble' | 'road' | 'bridge'
@@ -27,6 +29,10 @@ export interface Landmark {
 }
 
 export type Decoration = 'tree' | 'pine' | 'blossom' | 'bush' | 'rock' | 'flowers'
+
+/** Tiles in front of the route, each way, that stay clear of anything tall. */
+export const VERGE = 2
+export const TALL: ReadonlySet<Decoration> = new Set(['tree', 'pine', 'blossom'])
 
 export interface World {
   seed: number
@@ -54,8 +60,8 @@ function natural(seed: number, col: number, row: number): Tile {
   const height = noise(seed + 20, col / 9, row / 9)
   const damp = noise(seed + 30, col / 7, row / 7)
   if (height < 0.33) return { kind: 'water', level: 0 }
-  if (height > 0.73) return { kind: 'peak', level: 3 }
-  if (height > 0.64) return { kind: 'hill', level: 2 }
+  if (height > 0.71) return { kind: 'peak', level: 5 }
+  if (height > 0.61) return { kind: 'hill', level: 3 }
   if (damp > 0.57) return { kind: 'forest', level: 1 }
   if (damp < 0.36) return { kind: 'grove', level: 1 }
   return { kind: 'meadow', level: 1 }
@@ -170,6 +176,24 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
     set(col, row, { kind: kind === 'water' || kind === 'void' ? 'bridge' : 'road', level: 1 })
   }
 
+  // Keep the park's blossom special to the park.
+  const heart = { col: park.col + 5, row: park.row + 5 }
+  tiles.forEach((tile, i) => {
+    const away = Math.hypot((i % WORLD_TILES) - heart.col, Math.floor(i / WORLD_TILES) - heart.row)
+    if (tile.kind === 'grove' && away > GROVE_REACH) tiles[i] = { kind: 'meadow', level: 1 }
+  })
+
+  // Tall ground close to a landmark would hide it.
+  for (const { id, terrain } of landmarks) {
+    const at = origins[id]
+    for (let row = -5; row < terrain.length + 5; row++) {
+      for (let col = -5; col < (terrain[0]?.length ?? 0) + 5; col++) {
+        const tile = tileAt({ tiles }, at.col + col, at.row + row)
+        if (tile.level > 3) set(at.col + col, at.row + row, { kind: 'hill', level: 3 })
+      }
+    }
+  }
+
   const route = [
     ...line({ col: market.col + 9, row: market.row + 4 }, { col: market.col + 11, row: market.row + 4 }),
     ...toPlaza,
@@ -179,8 +203,22 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
     ...line({ col: park.col + 4, row: park.row + 10 }, { col: park.col + 4, row: park.row + 7 }),
   ]
 
-  const decorations: World['decorations'] = []
+  // Whatever stands just in front of the route would hide the creatures on it.
   const onRoute = new Set(route.map((p) => p.row * WORLD_TILES + p.col))
+  const verge = new Set<number>()
+  for (const p of route) {
+    for (let dc = 0; dc <= VERGE; dc++) {
+      for (let dr = 0; dr <= VERGE; dr++) {
+        const col = p.col + dc
+        const row = p.row + dr
+        if (col >= WORLD_TILES || row >= WORLD_TILES) continue
+        verge.add(row * WORLD_TILES + col)
+        if (tileAt({ tiles }, col, row).level > 1) set(col, row, { kind: 'meadow', level: 1 })
+      }
+    }
+  }
+
+  const decorations: World['decorations'] = []
   for (let row = 0; row < WORLD_TILES; row++) {
     for (let col = 0; col < WORLD_TILES; col++) {
       const i = row * WORLD_TILES + col
@@ -188,7 +226,7 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
       const roll = random(seed + 40, col, row)
       const pick = random(seed + 41, col, row)
       const kind = decorate((tiles[i] as Tile).kind, roll, pick)
-      if (!kind) continue
+      if (!kind || (verge.has(i) && TALL.has(kind))) continue
       const dx = 2 + Math.floor(random(seed + 42, col, row) * 4)
       const dy = 2 + Math.floor(random(seed + 43, col, row) * 4)
       decorations.push({ kind, col, row, dx, dy })

@@ -3,8 +3,8 @@
 import { lookFor } from '../art/creature'
 import { CREATURE_BOX, creatureRuns, IDLE_FRAMES } from '../art/drawCreature'
 import { PARK, PARK_PROPS, PLAZA, PLAZA_PROPS, type Placement } from '../art/layout'
-import { ITEMS, MARKET_ORIGIN, TERRAIN } from '../art/market'
-import { BUSH, TREE_MODEL } from '../art/marketModels'
+import { ITEMS, LAMPS, lightPool, MARKET_ORIGIN, TERRAIN } from '../art/market'
+import { BUSH, LAMP_POST, TREE_MODEL } from '../art/marketModels'
 import { PALETTES, type Palette } from '../art/palette'
 import { blockRuns, colourOf, ELEVATION, MATERIALS, type Material, type Run } from '../art/pixels'
 import { type Model, renderModel } from '../art/solid'
@@ -68,8 +68,8 @@ const GROUND: Record<Exclude<Kind, 'void' | 'bridge'>, Material> = {
   meadow: MATERIALS.grass,
   forest: { top: 'grassDark', speck: 'grass', left: 'earth', right: 'earthDark' },
   grove: { top: 'grass', speck: 'blossom', left: 'earth', right: 'earthDark' },
-  hill: { top: 'grass', speck: 'grassDark', left: 'earth', right: 'earthDark' },
-  peak: MATERIALS.path,
+  hill: { top: 'grassLit', speck: 'grass', left: 'stone', right: 'stoneDark' },
+  peak: { top: 'stoneLit', speck: 'stone', left: 'stone', right: 'stoneDark' },
   cobble: MATERIALS.cobble,
   road: MATERIALS.path,
 }
@@ -131,6 +131,21 @@ const DECORATIONS: Record<Decoration, Model> = {
   bush: BUSH,
   rock: ROCK,
   flowers: WILDFLOWERS,
+}
+
+/** Every lamp post on the island, in world voxels. */
+function lamps({ origins }: World) {
+  const within = (id: Landmark['id'], x: number, y: number) => ({
+    x: origins[id].col * 8 + x,
+    y: origins[id].row * 8 + y,
+  })
+  const posts = (id: 'plaza' | 'park', props: readonly Placement[]) =>
+    props.filter(([model]) => model === LAMP_POST).map(([, x, y]) => within(id, x, y))
+  return [
+    ...LAMPS.map(([x, y]) => within('market', x, y)),
+    ...posts('plaza', PLAZA_PROPS),
+    ...posts('park', PARK_PROPS),
+  ]
 }
 
 const middle = (model: Model) => (model.from[0] + model.to[0] + model.from[1] + model.to[1]) / 2
@@ -199,6 +214,13 @@ export function buildScene(seed: number, mode: Mode): Scene {
         }
       }
       if (runs.length > 0) ground.push(bakeRuns(runs, palette))
+    }
+  }
+
+  if (mode === 'night') {
+    for (const { x, y } of lamps(world)) {
+      const at = point(x, y)
+      ground.push(bakeRuns(lightPool(at.x, at.y), palette))
     }
   }
 
