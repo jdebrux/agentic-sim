@@ -116,10 +116,12 @@ function terrainOf(world: World) {
     const { kind, level } = tileAt(world, col, row)
     return kind === 'void' ? cellAt(towards(col), towards(row)) : { ground: GROUNDS[kind], level }
   }
-  // Landmarks, roads and stairs keep straight edges.
+  const nearWater = (col: number, row: number) =>
+    [-1, 0, 1].some((dc) => [-1, 0, 1].some((dr) => tileAt(world, col + dc, row + dr).kind === 'water'))
+  // Landmarks, roads, stairs and water keep straight edges. A bent bank breaks into scraps.
   const straight = (col: number, row: number) => {
     const { kind } = tileAt(world, col, row)
-    return world.built.has(row * WORLD_TILES + col) || kind === 'stairs' || kind === 'road'
+    return world.built.has(row * WORLD_TILES + col) || kind === 'stairs' || kind === 'road' || nearWater(col, row)
   }
   const map = organic(cellAt, TILES, world.seed, straight)
   const cells = WORLD_TILES * CUT

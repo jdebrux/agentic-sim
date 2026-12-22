@@ -238,21 +238,6 @@ export function generateWorld(seed: number, landmarks: readonly Landmark[]): Wor
   }
   fitTerrain(height, fixed)
 
-  // Ponds gather only on low ground.
-  const pond = new Set<number>()
-  for (let i = 0; i < height.length; i++) {
-    const p = pointOf(i)
-    if (!fixed.has(i) && height[i] === 1 && noise(seed + 25, p.col / 5, p.row / 5) < 0.3) pond.add(i)
-  }
-  trim(
-    WORLD_TILES,
-    (i) => pond.has(i),
-    (i) => pond.delete(i),
-  )
-  for (const water of groups(WORLD_TILES, (i) => pond.has(i))) {
-    if (water.length >= SMALLEST_POND) for (const i of water) kind[i] = 'water'
-  }
-
   const heart = { col: park.col + 5, row: park.row + 5 }
   const tiles: Tile[] = height.map((level, i) => {
     const p = pointOf(i)
@@ -327,10 +312,10 @@ function plant(
 }
 
 function decorate({ kind, level }: Tile, roll: number, pick: number, deep: boolean): Decoration | null {
-  if (kind === 'forest') return roll < (deep ? 0.85 : 0.3) ? (level > 1 || pick < 0.5 ? 'pine' : 'tree') : null
+  if (kind === 'forest') return roll < (deep ? 0.5 : 0.18) ? (level > 1 || pick < 0.5 ? 'pine' : 'tree') : null
   if (kind === 'grove') return roll < 0.28 ? 'blossom' : roll < 0.36 ? 'flowers' : null
-  if (kind === 'meadow' && level >= 3) return roll < 0.18 ? 'pine' : roll < 0.26 ? 'rock' : null
+  if (kind === 'meadow' && level >= 3) return roll < 0.07 ? 'pine' : roll < 0.15 ? 'rock' : null
   if (kind === 'meadow') return roll < 0.04 ? 'tree' : roll < 0.09 ? 'bush' : roll < 0.11 ? 'flowers' : null
-  if (kind === 'rock') return roll < 0.14 ? 'rock' : roll < 0.24 ? 'pine' : null
+  if (kind === 'rock') return roll < 0.14 ? 'rock' : roll < 0.17 ? 'pine' : null
   return null
 }
