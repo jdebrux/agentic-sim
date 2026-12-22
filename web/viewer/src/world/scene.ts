@@ -3,7 +3,7 @@
 import { lookFor } from '../art/creature'
 import { CREATURE_BOX, creatureRuns, IDLE_FRAMES } from '../art/drawCreature'
 import { LIGHTS, PARK_PROPS, PARK_TERRAIN, PLAZA_PROPS, PLAZA_TERRAIN, type Placement } from '../art/landmarks'
-import { ITEMS, LAMPS, lightPool, MARKET_ORIGIN, TERRAIN } from '../art/market'
+import { ITEMS, LAMPS, lightPool, MARKET_ORIGIN, AGENTS as RESIDENTS, TERRAIN } from '../art/market'
 import { BUSH, TREE_MODEL } from '../art/marketModels'
 import { PALETTES, type Palette } from '../art/palette'
 import { colourOf, type Run } from '../art/pixels'
@@ -226,7 +226,10 @@ function walkers(world: World, palette: Palette): Scene['walkers'] {
     })
 }
 
-export function buildScene(seed: number, mode: Mode): Scene {
+const RESIDENT_IDS: ReadonlySet<string> = new Set(RESIDENTS.map((resident) => resident.id))
+
+/** `residents` adds sample creatures. A live view MUST NOT show agents that don't exist. */
+export function buildScene(seed: number, mode: Mode, residents = true): Scene {
   const started = performance.now()
   const world = generateWorld(seed, LANDMARKS)
   const generated = performance.now()
@@ -320,6 +323,7 @@ export function buildScene(seed: number, mode: Mode): Scene {
   const market = world.origins.market
   const origin = point(market.col * 8, market.row * 8, LANDMARK_LEVEL.market - 0.5)
   for (const item of ITEMS) {
+    if (!residents && RESIDENT_IDS.has(item.id)) continue
     const picture = bakeRuns(item.runs(0), palette)
     put(picture, origin.x - MARKET_ORIGIN.x, origin.y - MARKET_ORIGIN.y, item.depth + (market.col + market.row) * 8)
   }

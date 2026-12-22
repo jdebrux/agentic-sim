@@ -1,5 +1,5 @@
 import './setup'
-import { Application } from '@pixi/react'
+import { Application, useApplication } from '@pixi/react'
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { integerScale } from './integerScale'
 import { useDevicePixelRatio } from './useDevicePixelRatio'
@@ -16,6 +16,15 @@ export interface PixelStageProps {
   /** Accessible description of what the canvas shows. */
   label: string
   children?: ReactNode
+}
+
+/** `Application` reads its size once, so later changes MUST resize the renderer. */
+function BufferSize({ width, height }: { width: number; height: number }) {
+  const { app, isInitialised } = useApplication()
+  useLayoutEffect(() => {
+    if (isInitialised) app.renderer.resize(width, height)
+  }, [app, isInitialised, width, height])
+  return null
 }
 
 /**
@@ -87,6 +96,7 @@ export function PixelStage({
           preference="webgl"
           onInit={() => setReady(true)}
         >
+          <BufferSize width={logicalWidth} height={logicalHeight} />
           {children}
         </Application>
       )}

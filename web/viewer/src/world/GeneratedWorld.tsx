@@ -13,7 +13,7 @@ const STRIDE = 40
  * The scene and one texture per baked image, shared by every sprite that shows
  * it. Textures MUST be destroyed with their scene to free GPU memory.
  */
-function useScene(seed: number, mode: Mode) {
+function useScene(seed: number, mode: Mode, residents: boolean) {
   const baked = useMemo(() => {
     const textures = new Map<HTMLCanvasElement, Texture>()
     const draw = (key: string, { image, x, y }: Picture, zIndex: number) => {
@@ -21,12 +21,12 @@ function useScene(seed: number, mode: Mode) {
       textures.set(image, texture)
       return <pixiSprite key={key} texture={texture} x={x} y={y} zIndex={zIndex} />
     }
-    const scene = buildScene(seed, mode)
+    const scene = buildScene(seed, mode, residents)
     // Built once, so that a walking step only re-renders the walkers.
     const ground = scene.ground.map((picture, i) => draw(`g${i}`, picture, i))
     const standing = scene.sprites.map((item, i) => draw(`s${i}`, item, item.depth))
     return { scene, textures, draw, ground, standing }
-  }, [seed, mode])
+  }, [seed, mode, residents])
 
   useEffect(
     () => () => {
@@ -41,13 +41,14 @@ function useScene(seed: number, mode: Mode) {
 /** Half of each landmark's size, in voxels. */
 const HALF = { market: 44, plaza: 32, park: 44 } as const
 
-function startingCamera({ world }: Scene, focus: Landmark['id']) {
+function focusPoint({ world }: Scene, focus: Landmark['id']) {
   const { col, row } = world.origins[focus]
-  const middle = point(col * 8 + HALF[focus], row * 8 + HALF[focus], LANDMARK_LEVEL[focus])
-  return { x: middle.x - VIEW.width / 2, y: middle.y - VIEW.height / 2 }
+  return point(col * 8 + HALF[focus], row * 8 + HALF[focus], LANDMARK_LEVEL[focus])
 }
 
-const clamp = (value: number, max: number) => Math.round(Math.max(0, Math.min(max, value)))
+/** Keeps the view over the scene, or centres a scene smaller than the view. */
+const within = (centre: number, view: number, size: number) =>
+  view >= size ? size / 2 : Math.max(view / 2, Math.min(size - view / 2, centre))
 
 interface Props {
   seed: number
@@ -55,23 +56,35 @@ interface Props {
   animate: boolean
   /** The landmark in view before the map is first moved. */
   focus?: Landmark['id']
+  /** Size of the view in art pixels. */
+  view?: { width: number; height: number }
+  /** Device pixels per art pixel. Omit to fit the view to its parent. */
+  scale?: number
+  /** Shows sample creatures and build timings. */
+  demo?: boolean
 }
 
-export function GeneratedWorld({ seed, mode, animate, focus = 'plaza' }: Props) {
-  const { scene, draw, ground, standing } = useScene(seed, mode)
-  const step = useStep(animate, 50)
+export function GeneratedWorld({ seed, mode, animate, focus = 'plaza', view = VIEW, scale, demo = true }: Props) {
+  const { scene, draw, ground, standing } = useScene(seed, mode, demo)
+  const step = useStep(animate && demo, 50)
+  // The camera is the middle of the view, so that zooming keeps it in place.
   const [moved, setMoved] = useState<{ x: number; y: number }>()
-  const camera = moved ?? startingCamera(scene, focus)
+  const wanted = moved ?? focusPoint(scene, focus)
+  const centre = { x: within(wanted.x, view.width, scene.width), y: within(wanted.y, view.height, scene.height) }
+  const camera = { x: Math.round(centre.x - view.width / 2), y: Math.round(centre.y - view.height / 2) }
   const drag = useRef<{ x: number; y: number }>(null)
 
   const pan = (dx: number, dy: number) =>
-    setMoved({ x: clamp(camera.x + dx, scene.width - VIEW.width), y: clamp(camera.y + dy, scene.height - VIEW.height) })
+    setMoved({
+      x: within(centre.x + dx, view.width, scene.width),
+      y: within(centre.y + dy, view.height, scene.height),
+    })
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const last = drag.current
     const canvas = event.currentTarget.querySelector('canvas')
     if (!last || !canvas) return
-    const artPerCss = VIEW.width / canvas.getBoundingClientRect().width
+    const artPerCss = view.width / canvas.getBoundingClientRect().width
     const dx = Math.round((last.x - event.clientX) * artPerCss)
     const dy = Math.round((last.y - event.clientY) * artPerCss)
     if (dx === 0 && dy === 0) return
@@ -103,8 +116,9 @@ export function GeneratedWorld({ seed, mode, animate, focus = 'plaza' }: Props) 
       }}
     >
       <PixelStage
-        logicalWidth={VIEW.width}
-        logicalHeight={VIEW.height}
+        logicalWidth={view.width}
+        logicalHeight={view.height}
+        {...(scale === undefined ? {} : { scale })}
         background={PALETTES[mode].sky}
         label={`Generated world, seed ${seed}, ${mode}`}
       >
@@ -112,16 +126,18 @@ export function GeneratedWorld({ seed, mode, animate, focus = 'plaza' }: Props) 
           <pixiContainer>{ground}</pixiContainer>
           <pixiContainer sortableChildren>
             {standing}
-            {scene.walkers(step).map((walker, i) => draw(`w${i}`, walker, walker.depth))}
+            {demo && scene.walkers(step).map((walker, i) => draw(`w${i}`, walker, walker.depth))}
           </pixiContainer>
         </pixiContainer>
       </PixelStage>
-      <output
-        style={{ position: 'absolute', left: 8, top: 8, padding: '4px 8px', background: '#14121c', color: '#f6e7c8' }}
-      >
-        seed {seed} · generate {generate.toFixed(0)} ms · bake {bake.toFixed(0)} ms ·{' '}
-        {scene.ground.length + scene.sprites.length} sprites
-      </output>
+      {demo && (
+        <output
+          style={{ position: 'absolute', left: 8, top: 8, padding: '4px 8px', background: '#14121c', color: '#f6e7c8' }}
+        >
+          seed {seed} · generate {generate.toFixed(0)} ms · bake {bake.toFixed(0)} ms ·{' '}
+          {scene.ground.length + scene.sprites.length} sprites
+        </output>
+      )}
     </div>
   )
 }

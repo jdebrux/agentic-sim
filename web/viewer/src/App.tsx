@@ -1,17 +1,12 @@
-import { CALIBRATION_SIZE, PixelGrid } from './pixi/PixelGrid'
-import { PixelStage } from './pixi/PixelStage'
+import { WorldViewer } from './world/WorldViewer'
 
-/** Phase 1 shell: the pixel-perfect stage showing the calibration grid. The world view replaces it in Phase 4. */
+/** `?seed=` picks another island. */
+const seed = Number(new URLSearchParams(window.location.search).get('seed')) || 1
+
 export function App() {
   return (
     <main style={{ height: '100%' }}>
-      <PixelStage
-        logicalWidth={CALIBRATION_SIZE.width}
-        logicalHeight={CALIBRATION_SIZE.height}
-        label="agentic-sim viewer: pixel calibration grid"
-      >
-        <PixelGrid />
-      </PixelStage>
+      <WorldViewer seed={seed} />
     </main>
   )
 }
