@@ -53,7 +53,13 @@ export interface Underside {
   rock: Run[]
   /** The screen y where the rock ends in the pixel column at x. */
   base: (x: number) => number
+  /** True if the crust of earth is one even band. */
+  even?: boolean
+  /** Stones drawn over the ground, where rock meets the crust. */
+  pebbles?: Run[]
 }
+
+export type RockStyle = 'columns' | 'stones'
 
 /** The lowest point of the outline in each pixel column, ignoring height. */
 function lowestEdge(map: HeightMap, cols: number, rows: number, origin: { x: number; y: number }) {
@@ -132,6 +138,90 @@ export function underside(
   return { middle, rock, base: (x) => pixels.get(x)?.bottom ?? 0 }
 }
 
+/** How much of the island's width each tier of stones spans, top first. */
+const TIERS = [1, 0.76, 0.5, 0.24]
+
+/** A stone with a lit left face, a shaded right face and a pointed foot. */
+function stone(x0: number, width: number, top: (x: number) => number, foot: number): Run[] {
+  const runs: Run[] = []
+  const ridge = width / 2
+  for (let j = 0; j < width; j++) {
+    const x = x0 + j
+    const y = top(x)
+    const bottom = Math.round(foot - Math.abs(j - ridge) / 2)
+    if (bottom <= y) continue
+    for (let at = y; at < bottom; at++) {
+      runs.push({ x, y: at, w: 1, slot: j === 0 ? 'shade' : j < ridge ? 'rock' : 'rockDark' })
+    }
+    runs.push({ x, y: bottom, w: 1, slot: 'ink' })
+  }
+  return runs
+}
+
+/**
+ * The same rock as tiers of stones, small under the crust and larger below,
+ * each tier narrower than the last so that the island comes to a point.
+ */
+export function stones(
+  map: HeightMap,
+  cols: number,
+  rows: number,
+  origin: { x: number; y: number },
+  middle: number,
+): Underside {
+  const lowest = lowestEdge(map, cols, rows, origin)
+  const left = Math.min(...lowest.keys())
+  const right = Math.max(...lowest.keys())
+  const half = (right - left) / 2
+  const centre = left + half
+  const edge = (x: number) => lowest.get(Math.max(left, Math.min(right, x))) ?? 0
+  /** Stones hang furthest in the middle, so the island comes to a point. */
+  const hang = (x: number) => 0.45 + Math.max(0, 1 - Math.abs(x - centre) / half) * 0.95
+  /** Where rock starts in a column: straight under the crust. */
+  const seam = (x: number) => edge(x) + CRUST + 1
+
+  const ends = new Map<number, number>()
+  const rock: Run[] = []
+  const add = (runs: Run[]) => {
+    for (const run of runs) {
+      rock.push(run)
+      ends.set(run.x, Math.max(run.y, ends.get(run.x) ?? run.y))
+    }
+  }
+
+  // Deepest first: each tier stands in front of the one below it.
+  for (let tier = TIERS.length - 1; tier >= 0; tier--) {
+    const span = half * (TIERS[tier] as number)
+    for (let from = Math.round(centre - span), i = 0; from < centre + span; i++) {
+      const wide = 26 + tier * 12 + Math.floor(random(51, i, tier) * 4) * 9
+      const width = Math.min(wide, Math.round(centre + span) - from)
+      const middleOf = from + Math.floor(width / 2)
+      const drop = 16 + tier * 30 + random(53, i, tier) * (18 + tier * 8)
+      const foot = seam(middleOf) + Math.round(drop * hang(middleOf))
+      // Lower tiers start behind the one above, so no sky shows between them.
+      add(stone(from, width, (x) => seam(x) + Math.round(Math.max(0, tier - 1) * 30 * hang(x)), foot))
+      from += Math.max(1, width - 2)
+    }
+  }
+
+  // The crust casts onto the rock, so the ground reads as resting on it.
+  for (let x = left; x <= right; x++) {
+    if (!ends.has(x)) continue
+    for (let d = 0; d < 3; d++) rock.push({ x, y: seam(x) + d, w: 1, slot: 'shade' })
+  }
+
+  // A few small stones reach up into the earth and tie the two together.
+  const pebbles: Run[] = []
+  for (let from = left + 12, i = 0; from < right - 12; i++) {
+    const width = 12 + Math.floor(random(55, i, 0) * 3) * 4
+    const rise = 2 + Math.floor(random(57, i, 0) * 2)
+    pebbles.push(...stone(from, width, (x) => seam(x) - rise, seam(from + width / 2) + 4))
+    from += width + 36 + Math.floor(random(59, i, 0) * 60)
+  }
+
+  return { middle, rock, base: (x) => ends.get(x) ?? 0, even: true, pebbles }
+}
+
 /** One tile's worth of steps, climbing towards the back right. */
 export const STAIRS: Model = {
   from: [0, 0, 0],
@@ -207,7 +297,8 @@ export function cellRuns(map: HeightMap, col: number, row: number, x: number, y:
 
     const front = lit ? frontLeft : frontRight
     // The outline shows a crust of earth over the rock. Water keeps falling past it.
-    const crust = cell.level * STEP + CRUST + Math.floor(random(19, Math.floor(px / 8), 1) * 3) * 3
+    const ragged = under.even ? 0 : Math.floor(random(19, Math.floor(px / 8), 1) * 3) * 3
+    const crust = cell.level * STEP + CRUST + ragged
     const falls = !front && cell.ground === 'water'
     const reach = under.base(px) - (top + TALL - 1 - edge)
     const outline = falls ? Math.max(crust, Math.min(reach, crust + FALL)) : crust

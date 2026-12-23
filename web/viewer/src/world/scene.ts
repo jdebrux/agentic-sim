@@ -23,7 +23,19 @@ import {
   type World,
 } from './generate'
 import { PINE, ROCK, WILDFLOWERS } from './natureModels'
-import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP, type Underside, underside } from './terrain'
+import {
+  type Cell,
+  CUT,
+  cellRuns,
+  type Ground,
+  organic,
+  type RockStyle,
+  STAIRS,
+  STEP,
+  stones,
+  type Underside,
+  underside,
+} from './terrain'
 import { type Point, walkGrid } from './walk'
 
 export type Mode = 'day' | 'night'
@@ -152,7 +164,7 @@ function bakeRuns(runs: readonly Run[], palette: Palette): Picture {
 }
 
 /** The world's tiles as the terrain renderer wants them: cells with bent borders. */
-function terrainOf(world: World) {
+function terrainOf(world: World, rock: RockStyle) {
   // The renderer cuts the outline, so it needs ground everywhere: a tile past
   // the edge borrows from the nearest one towards the middle. A gap here would
   // show as a slot of sky through the island.
@@ -170,7 +182,7 @@ function terrainOf(world: World) {
   }
   const map = organic(cellAt, TILES, world.seed, straight)
   const cells = WORLD_TILES * CUT
-  const under = underside(map, cells, cells, { x: MIDDLE, y: HEADROOM }, MIDDLE)
+  const under = (rock === 'stones' ? stones : underside)(map, cells, cells, { x: MIDDLE, y: HEADROOM }, MIDDLE)
 
   const drawWith = (shape: Underside) => (col: number, row: number) => {
     const x = MIDDLE + (col - row) * (16 / CUT)
@@ -180,6 +192,7 @@ function terrainOf(world: World) {
   // A tile redrawn to hide props MUST NOT hang rock over the ground in front of it.
   return {
     rock: under.rock,
+    pebbles: under.pebbles ?? [],
     ground: drawWith(under),
     occluder: drawWith({ middle: MIDDLE, rock: [], base: () => 0 }),
   }
@@ -348,13 +361,13 @@ function walkers(world: World, creature: Scene['creature']): Scene['walkers'] {
 const RESIDENT_IDS: ReadonlySet<string> = new Set(RESIDENTS.map((resident) => resident.id))
 
 /** `residents` adds sample creatures. A live view MUST NOT show agents that don't exist. */
-export function buildScene(seed: number, mode: Mode, residents = true): Scene {
+export function buildScene(seed: number, mode: Mode, residents = true, rock: RockStyle = 'columns'): Scene {
   const started = performance.now()
   const world = generateWorld(seed, LANDMARKS)
   const generated = performance.now()
   const palette = PALETTES[mode]
 
-  const draw = terrainOf(world)
+  const draw = terrainOf(world, rock)
   const ground: Picture[] = [bakeRuns(draw.rock, palette)]
   const chunks = WORLD_TILES / CHUNK
   // Far chunks first: nearer ground covers the sides of what lies behind it.
@@ -366,6 +379,8 @@ export function buildScene(seed: number, mode: Mode, residents = true): Scene {
       if (runs.length > 0) ground.push(bakeRuns(runs, palette))
     }
   }
+
+  if (draw.pebbles.length > 0) ground.push(bakeRuns(draw.pebbles, palette))
 
   if (mode === 'night') {
     for (const { x, y, level } of lamps(world)) {

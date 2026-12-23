@@ -13,6 +13,7 @@ import { buildScene, type Mode, type Picture, point, type Scene } from './scene'
 import { createSpeech, type Said, wrap } from './speech'
 import { spotAt } from './spots'
 import { stack } from './stack'
+import type { RockStyle } from './terrain'
 import { useClock } from './useClock'
 import { levelAt } from './walk'
 import { createWalks } from './walks'
@@ -57,7 +58,7 @@ const stacked = (labels: readonly Label[], towards: 'up' | 'down'): Label[] => {
  * The scene and one texture per baked image, shared by every sprite that shows
  * it. Textures MUST be destroyed with their scene to free GPU memory.
  */
-function useScene(seed: number, mode: Mode, residents: boolean) {
+function useScene(seed: number, mode: Mode, residents: boolean, rock: RockStyle) {
   const baked = useMemo(() => {
     const textures = new Map<HTMLCanvasElement, Texture>()
     const draw = (key: string, { image, x, y }: Picture, zIndex: number) => {
@@ -65,7 +66,7 @@ function useScene(seed: number, mode: Mode, residents: boolean) {
       textures.set(image, texture)
       return <pixiSprite key={key} texture={texture} x={x} y={y} zIndex={zIndex} />
     }
-    const scene = buildScene(seed, mode, residents)
+    const scene = buildScene(seed, mode, residents, rock)
     // Built once, so that a walking step only re-renders the walkers.
     const ground = scene.ground.map((picture, i) => draw(`g${i}`, picture, i))
     const standing = scene.sprites.map((item, i) => draw(`s${i}`, item, item.depth))
@@ -83,7 +84,7 @@ function useScene(seed: number, mode: Mode, residents: boolean) {
       return picture
     }
     return { scene, textures, draw, ground, standing, bubble }
-  }, [seed, mode, residents])
+  }, [seed, mode, residents, rock])
 
   useEffect(
     () => () => {
@@ -129,6 +130,8 @@ interface Props {
   selected?: string | undefined
   /** Called when a creature is clicked, not dragged. */
   onSelect?: (id: string) => void
+  /** How the island's underside is drawn. */
+  rock?: RockStyle
 }
 
 export function GeneratedWorld({
@@ -144,8 +147,9 @@ export function GeneratedWorld({
   acts = IDLE,
   selected,
   onSelect,
+  rock = 'columns',
 }: Props) {
-  const { scene, draw, ground, standing, bubble } = useScene(seed, mode, demo)
+  const { scene, draw, ground, standing, bubble } = useScene(seed, mode, demo, rock)
   const lettered = useFont()
   const step = useStep(animate && demo, 50)
   const living = animate && agents.length > 0
