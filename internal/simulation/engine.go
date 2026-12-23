@@ -181,6 +181,11 @@ func (e *Engine) Run(ctx context.Context, duration time.Duration) {
 	ticker := time.NewTicker(e.Tick)
 	defer ticker.Stop()
 
+	// Agents that keep their own memory tell runs apart by world ID.
+	if e.RunID != "" {
+		e.World.ID = "world-" + e.RunID
+	}
+
 	end := time.After(duration)
 
 	e.emitSnapshot()

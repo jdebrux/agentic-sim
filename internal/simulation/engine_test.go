@@ -532,16 +532,17 @@ func TestEngineApplyActionsHearing(t *testing.T) {
 	}
 }
 
-func TestMemoryEventsSetting(t *testing.T) {
+func TestMemoryAndWorldIDPerRun(t *testing.T) {
 	none := 0
 	if got := NewEngine().MemoryEvents; got != world.DefaultMemoryEvents {
 		t.Fatalf("expected default memory, got %d", got)
 	}
 	engine := NewEngineWithConfig(EngineConfig{Tick: time.Millisecond, MemoryEvents: &none})
+	engine.RunID = "abc"
 
 	engine.Run(context.Background(), 5*time.Millisecond)
 
-	if engine.MemoryEvents != 0 {
-		t.Fatalf("expected no memory, got %d", engine.MemoryEvents)
+	if engine.MemoryEvents != 0 || engine.World.ID != "world-abc" {
+		t.Fatalf("expected no memory and world-abc, got %d and %s", engine.MemoryEvents, engine.World.ID)
 	}
 }
