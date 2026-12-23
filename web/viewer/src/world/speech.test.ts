@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyRunLog, type RunLog } from '../api/runLog'
 import type { Action } from '../api/types'
-import { createSpeech, SHOWN, saidLately, wrap } from './speech'
+import { createSpeech, HOLD, saidLately, shownFor, wrap } from './speech'
 
 const say = (seq: number, tick: number, actorId: string, message: string, rest: Partial<Action> = {}): Action => ({
   seq,
@@ -68,13 +68,38 @@ describe('wrap', () => {
   })
 })
 
-describe('createSpeech', () => {
-  it('drops a message once it has been up long enough', () => {
-    const speech = createSpeech()
-    const said = [{ seq: 1, actorId: 'a', text: 'hi' }]
+describe('shownFor', () => {
+  it('gives longer messages longer, within limits', () => {
+    expect([shownFor('hi'), shownFor('x'.repeat(60)), shownFor('x'.repeat(200))]).toEqual([4000, 5500, 8000])
+  })
+})
 
-    expect(speech(said, 100)).toEqual(said)
-    expect(speech(said, 100 + SHOWN - 1)).toEqual(said)
-    expect(speech(said, 100 + SHOWN)).toEqual([])
+describe('createSpeech', () => {
+  const said = [{ seq: 1, actorId: 'a', text: 'hi' }]
+
+  it('takes a message down once it has been up long enough', () => {
+    const speech = createSpeech()
+
+    expect(speech.hear(said, 100)).toEqual(said)
+    expect(speech.hear(said, 100 + shownFor('hi') - 1)).toEqual(said)
+    expect(speech.hear(said, 100 + shownFor('hi'))).toEqual([])
+  })
+
+  it('holds a speaker while its words are new', () => {
+    const speech = createSpeech()
+    speech.hear(said, 100)
+
+    expect(speech.holds('a', 100 + HOLD - 1)).toBe(true)
+    expect(speech.holds('a', 100 + HOLD)).toBe(false)
+    expect(speech.holds('quiet', 100)).toBe(false)
+  })
+
+  it('does not bring back the words of an agent that left', () => {
+    const speech = createSpeech()
+    speech.hear(said, 100)
+    speech.drop('a')
+
+    expect(speech.of('a')).toBeUndefined()
+    expect(speech.hear(said, 200)).toEqual([])
   })
 })

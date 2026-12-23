@@ -20,7 +20,8 @@ const NOBODY: readonly Placed[] = []
 const SILENCE: readonly Said[] = []
 /** Longer names are cut short, so that neighbours' plates stay apart. */
 const NAME_LENGTH = 12
-const BUBBLE_WIDTH = 80
+const BUBBLE_WIDTH = 120
+const BUBBLE_LINES = 4
 /** Bubbles kept baked. Past this, the longest unused is freed. */
 const KEPT = 128
 
@@ -58,7 +59,7 @@ function useScene(seed: number, mode: Mode, residents: boolean) {
     const standing = scene.sprites.map((item, i) => draw(`s${i}`, item, item.depth))
     const bubbles = new Map<string, Picture>()
     const bubble = (text: string) => {
-      const picture = bubbles.get(text) ?? scene.bubble(wrap(text, BUBBLE_WIDTH, textWidth))
+      const picture = bubbles.get(text) ?? scene.bubble(wrap(text, BUBBLE_WIDTH, textWidth, BUBBLE_LINES))
       bubbles.delete(text)
       bubbles.set(text, picture)
       const [oldest] = bubbles
@@ -108,7 +109,7 @@ interface Props {
   demo?: boolean
   /** A run's agents, standing where it says they are. */
   agents?: readonly Placed[]
-  /** What they are saying. Each message shows for a few seconds. */
+  /** What they are saying. Each message shows for a few seconds, and keeps its speaker there at first. */
   said?: readonly Said[]
 }
 
@@ -161,13 +162,19 @@ export function GeneratedWorld({
   const idle = living ? Math.floor(now / 50) : 0
   // Zoomed all the way out, text would cover the island.
   const labelled = lettered && (scale === undefined || scale >= 2)
-  const speaking = speech(said, now)
+  const speaking = speech.hear(said, now)
   const names: Label[] = []
   const bubbles: Label[] = []
   const standingAgents = agents.flatMap(({ id, name, model, landmark, place, sign }, i) => {
     const origin = scene.world.origins[landmark]
     const [dx, dy] = spotAt(landmark, place)
-    const at = walks(id, { x: origin.col * 8 + dx, y: origin.row * 8 + dy }, now)
+    let to = { x: origin.col * 8 + dx, y: origin.row * 8 + dy }
+    const goal = walks.goal(id)
+    if (goal && (goal.x !== to.x || goal.y !== to.y)) {
+      if (speech.holds(id, now)) to = goal
+      else speech.drop(id)
+    }
+    const at = walks(id, to, now)
     const level = levelAt(scene.world, at)
     // Offset each creature's idle so a crowd doesn't move as one.
     const creature = scene.creature(model, id, at.x, at.y, level, idle + i * 7)
@@ -188,10 +195,9 @@ export function GeneratedWorld({
     })
     const label = name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH - 2)}..` : name
     names.push(hang(`n${id}`, scene.nameplate(label), -3, 10_001))
-    const order = speaking.findIndex((message) => message.actorId === id)
-    const message = speaking[order]
+    const message = speech.of(id)
     // The newest is drawn on top. A location sign is already overhead.
-    if (message) bubbles.push(hang(`b${id}`, bubble(message.text), sign ? 39 : 24, 20_000 + order))
+    if (message) bubbles.push(hang(`b${id}`, bubble(message.text), sign ? 39 : 24, 20_000 + speaking.indexOf(message)))
     return drawn
   })
   // The newest bubble stays by its speaker, and older ones make way above it.

@@ -40,7 +40,7 @@ function along({ points, start, duration }: Walk, now: number): Point {
 export function createWalks(route: Route, still: boolean) {
   const walks = new Map<string, Walk>()
 
-  return (id: string, to: Point, now: number): Point => {
+  const walkTo = (id: string, to: Point, now: number): Point => {
     const walk = walks.get(id)
     const goal = walk?.points.at(-1)
     if (walk && goal?.x === to.x && goal.y === to.y) return along(walk, now)
@@ -55,4 +55,7 @@ export function createWalks(route: Route, still: boolean) {
     walks.set(id, { points, start: now, duration: Math.max(SHORTEST, Math.min(LONGEST, length * PACE)) })
     return from
   }
+  /** Where an agent was last sent. */
+  walkTo.goal = (id: string): Point | undefined => walks.get(id)?.points.at(-1)
+  return walkTo
 }

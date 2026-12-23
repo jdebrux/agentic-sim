@@ -30,6 +30,19 @@ export const Talking = meta.story({
   args: { demo: false, scale: 3, agents: [speaker], said: [{ seq: 1, actorId: 'ada', text: 'Hello there!' }] },
 })
 
+export const LongMessage = meta.story({
+  args: {
+    ...Talking.input.args,
+    said: [
+      {
+        seq: 1,
+        actorId: 'ada',
+        text: 'I have been thinking about the market all morning. Shall we walk over together and see what is on offer today?',
+      },
+    ],
+  },
+})
+
 export const Renders = meta.story({
   args: { animate: false },
   play: async ({ canvas, userEvent }) => {
