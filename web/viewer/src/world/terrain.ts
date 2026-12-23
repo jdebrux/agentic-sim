@@ -41,18 +41,14 @@ function face(material: Material, ground: Ground, lit: boolean, x: number): Slot
 
 /** Earth left on the island's outline below level 0, before bare rock starts. */
 const CRUST = 12
-/** How far a waterfall drops below its crust before it has thinned to nothing. */
-const FALL = 44
-/** The last pixels of a fall, drawn as a checkerboard so it fades out. */
-const SPRAY = 14
+/** The shortest a waterfall hangs below its crust. */
+const FALL = 28
 
 export interface Underside {
   /** The screen x that divides the island's lit side from its shaded side. */
   middle: number
   /** Rock drawn once, behind the island. */
   rock: Run[]
-  /** The screen y where the rock ends in the pixel column at x. */
-  base: (x: number) => number
   /** True if the crust of earth is one even band. */
   even?: boolean
 }
@@ -133,7 +129,7 @@ export function underside(
   for (const [x, { bottom, slot }] of pixels) {
     for (let y = edge(x); y <= bottom; y++) rock.push({ x, y, w: 1, slot: y === bottom ? 'ink' : slot })
   }
-  return { middle, rock, base: (x) => pixels.get(x)?.bottom ?? 0 }
+  return { middle, rock }
 }
 
 /**
@@ -250,7 +246,7 @@ export function crag(
     rock.push(...adrift(at.x, at.y, size))
   }
 
-  return { middle, rock, base: (x) => ends.get(x) ?? 0, even: true }
+  return { middle, rock, even: true }
 }
 
 /** One tile's worth of steps, climbing towards the back right. */
@@ -331,15 +327,20 @@ export function cellRuns(map: HeightMap, col: number, row: number, x: number, y:
     const ragged = under.even ? 0 : Math.floor(random(19, Math.floor(px / 8), 1) * 3) * 3
     const crust = cell.level * STEP + CRUST + ragged
     const falls = !front && cell.ground === 'water'
-    const reach = under.base(px) - (top + TALL - 1 - edge)
-    const outline = falls ? Math.max(crust, Math.min(reach, crust + FALL)) : crust
+    // Each thin strand of a fall ends at its own length, then drips once.
+    const strand = Math.floor(px / 3)
+    const outline = falls ? crust + FALL + Math.floor(random(23, strand, 0) * 5) * 5 : crust
     const depth = front ? (cell.level - front.level) * STEP : outline
     for (let d = 1; d <= depth; d++) {
       const y = top + TALL - 1 - edge + d
-      if (falls && d > crust && d > depth - SPRAY && (px + y) % 2 !== 0) continue
       // The curved outline steps back and forth, so shading it by facing would stripe it.
       const west = front ? lit : px < under.middle
-      runs.push({ x: px, y, w: 1, slot: face(material, cell.ground, west, px) })
+      const tip = falls && d > depth - 3
+      runs.push({ x: px, y, w: 1, slot: tip ? 'waterLit' : face(material, cell.ground, west, px) })
+    }
+    if (falls && px % 3 === 0) {
+      const y = top + TALL - 1 - edge + depth + 4 + Math.floor(random(25, strand, 0) * 4) * 3
+      runs.push({ x: px, y, w: 1, slot: 'waterLit' }, { x: px, y: y + 1, w: 1, slot: 'water' })
     }
   }
 

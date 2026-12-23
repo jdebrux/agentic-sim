@@ -193,7 +193,7 @@ function terrainOf(world: World, rock: RockStyle) {
   return {
     rock: under.rock,
     ground: drawWith(under),
-    occluder: drawWith({ middle: MIDDLE, rock: [], base: () => 0 }),
+    occluder: drawWith({ middle: MIDDLE, rock: [] }),
   }
 }
 

@@ -43,7 +43,7 @@ The generator gives each tile a height and a ground type, and nothing else.
 - Terrain keeps the flat style: solid colour, sparse dots, plain earth sides.
 - Below a thin crust of earth hang large isometric blocks of grey rock, deepest
   in the middle. Each shows a lit face and a shaded face, with no joint lines.
-  Waterfalls fade out a short way down.
+  Waterfalls hang clear of the rock and break into strands.
 
 Each area has one landmark and reads at a glance:
 
