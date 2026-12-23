@@ -82,22 +82,24 @@ function useScene(seed: number, mode: Mode, residents: boolean) {
       }
       return picture
     }
-    return { scene, textures, draw, ground, standing, bubble }
+    return { scene, textures, draw, ground, standing, bubble, used: true }
   }, [seed, mode, residents])
 
-  useEffect(
-    () => () => {
-      const old = [...baked.textures.values()]
-      baked.textures.clear()
-      // Pixi swaps its sprites after React has run this. Textures MUST outlive that.
+  useEffect(() => {
+    baked.used = true
+    return () => {
+      baked.used = false
+      // Pixi swaps its sprites after React has run this, so textures MUST outlive it.
+      // Strict Mode runs this and then uses the same scene again.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          for (const texture of old) texture.destroy(true)
+          if (baked.used) return
+          for (const texture of baked.textures.values()) texture.destroy(true)
+          baked.textures.clear()
         }),
       )
-    },
-    [baked],
-  )
+    }
+  }, [baked])
   return baked
 }
 

@@ -38,6 +38,15 @@ function BufferSize({ width, height }: { width: number; height: number }) {
   return null
 }
 
+/** `Application` reads its background once, so later changes MUST be set on the renderer. */
+function Background({ color }: { color: number }) {
+  const { app, isInitialised } = useApplication()
+  useLayoutEffect(() => {
+    if (isInitialised) app.renderer.background.color = color
+  }, [app, isInitialised, color])
+  return null
+}
+
 /**
  * The pixel-perfect canvas harness every world view renders into.
  *
@@ -109,6 +118,7 @@ export function PixelStage({
         >
           <Registered />
           <BufferSize width={logicalWidth} height={logicalHeight} />
+          <Background color={background} />
           {children}
         </Application>
       )}
