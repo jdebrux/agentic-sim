@@ -27,7 +27,7 @@ const speaker = {
 } as const
 
 export const Talking = meta.story({
-  args: { demo: false, scale: 3, agents: [speaker], said: [{ seq: 1, actorId: 'ada', text: 'Hello there!' }] },
+  args: { demo: false, agents: [speaker], said: [{ seq: 1, actorId: 'ada', text: 'Hello there!' }] },
 })
 
 export const LongMessage = meta.story({
@@ -40,6 +40,16 @@ export const LongMessage = meta.story({
         text: 'I have been thinking about the market all morning. Shall we walk over together and see what is on offer today?',
       },
     ],
+  },
+})
+
+const doing = ['trade', 'rest', 'failed'] as const
+
+export const Emotes = meta.story({
+  args: {
+    demo: false,
+    agents: doing.map((id, place) => ({ ...speaker, id, name: id, place })),
+    emotes: new Map(doing.map((id) => [id, id])),
   },
 })
 

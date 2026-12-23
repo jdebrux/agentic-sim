@@ -1,5 +1,6 @@
 import type { Connection } from '../api/store'
 import type { Placed } from './agents'
+import type { Emote } from './emotes'
 import type { Said } from './speech'
 
 const PANEL = {
@@ -18,9 +19,12 @@ interface Props {
   tick: number | undefined
   agents: readonly Placed[]
   said?: readonly Said[]
+  emotes?: ReadonlyMap<string, Emote>
 }
 
-export function RunStatus({ connection, tick, agents, said = [] }: Props) {
+const DOING: Record<Emote, string> = { trade: 'traded', rest: 'is resting', failed: 'failed at something' }
+
+export function RunStatus({ connection, tick, agents, said = [], emotes = new Map() }: Props) {
   const names = new Map(agents.map((agent) => [agent.id, agent.name]))
   const at = tick === undefined ? '' : ` · tick ${tick}`
   const offline = agents.filter((agent) => !agent.connected).length
@@ -41,6 +45,13 @@ export function RunStatus({ connection, tick, agents, said = [] }: Props) {
         {agents.map((agent) => (
           <li key={agent.id}>
             {agent.name} is at {agent.location}
+          </li>
+        ))}
+      </ul>
+      <ul style={HIDDEN} aria-label="Activity">
+        {[...emotes].map(([id, emote]) => (
+          <li key={id}>
+            {names.get(id) ?? id} {DOING[emote]}
           </li>
         ))}
       </ul>

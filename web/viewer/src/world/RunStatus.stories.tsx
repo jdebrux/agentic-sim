@@ -40,3 +40,10 @@ export const Said = meta.story({
     await expect(canvas.getByRole('list', { name: 'Messages' })).toHaveTextContent('Alice says: Fancy a trade?')
   },
 })
+
+export const Activity = meta.story({
+  args: { emotes: new Map([['alice', 'rest']]) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('list', { name: 'Activity' })).toHaveTextContent('Alice is resting')
+  },
+})

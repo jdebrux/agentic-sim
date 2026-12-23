@@ -53,7 +53,8 @@ export const RecordedRun = meta.story({
   args: { run: 'recorded', connect: replay(recording) },
   play: async ({ canvas }) => {
     await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Run ended'))
-    await expect(canvas.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    const agents = canvas.getByRole('list', { name: 'Agents' })
+    await expect([...agents.children].map((item) => item.textContent)).toEqual([
       'A is at loc_market',
       'B is at loc_market',
     ])

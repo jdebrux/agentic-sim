@@ -4,6 +4,7 @@ import { createRunStore } from '../api/store'
 import { type Connect, watchRun } from '../api/watchRun'
 import { useDevicePixelRatio } from '../pixi/useDevicePixelRatio'
 import { placeAgents } from './agents'
+import { emotesOf } from './emotes'
 import { GeneratedWorld } from './GeneratedWorld'
 import { RunStatus } from './RunStatus'
 import { saidLately } from './speech'
@@ -29,6 +30,7 @@ export function WorldViewer({ seed, run, connect }: Props) {
   const connection = useStore(store, (state) => state.connection)
   const agents = useMemo(() => placeAgents(log), [log])
   const said = useMemo(() => saidLately(log), [log])
+  const emotes = useMemo(() => emotesOf(log), [log])
 
   useEffect(() => {
     if (run) return watchRun(store, run, connect)
@@ -90,11 +92,20 @@ export function WorldViewer({ seed, run, connect }: Props) {
           demo={false}
           agents={agents}
           said={said}
+          emotes={emotes}
           scale={zoom}
           view={viewAt(size, dpr, zoom)}
         />
       )}
-      {run && <RunStatus connection={connection} tick={log.snapshots.at(-1)?.tick} agents={agents} said={said} />}
+      {run && (
+        <RunStatus
+          connection={connection}
+          tick={log.snapshots.at(-1)?.tick}
+          agents={agents}
+          said={said}
+          emotes={emotes}
+        />
+      )}
       <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4 }}>
         <button
           type="button"

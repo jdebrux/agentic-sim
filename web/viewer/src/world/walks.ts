@@ -57,5 +57,9 @@ export function createWalks(route: Route, still: boolean) {
   }
   /** Where an agent was last sent. */
   walkTo.goal = (id: string): Point | undefined => walks.get(id)?.points.at(-1)
+  walkTo.walking = (id: string, now: number): boolean => {
+    const walk = walks.get(id)
+    return walk !== undefined && now < walk.start + walk.duration
+  }
   return walkTo
 }

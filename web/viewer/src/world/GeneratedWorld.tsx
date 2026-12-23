@@ -5,6 +5,7 @@ import { PALETTES } from '../art/palette'
 import { useStep } from '../art/useStep'
 import { PixelStage } from '../pixi/PixelStage'
 import type { Placed } from './agents'
+import type { Emote } from './emotes'
 import { LANDMARK_LEVEL, type Landmark } from './generate'
 import { buildScene, type Mode, type Picture, point, type Scene } from './scene'
 import { createSpeech, type Said, wrap } from './speech'
@@ -18,6 +19,7 @@ export const VIEW = { width: 640, height: 360 } as const
 const STRIDE = 40
 const NOBODY: readonly Placed[] = []
 const SILENCE: readonly Said[] = []
+const IDLE: ReadonlyMap<string, Emote> = new Map()
 /** Longer names are cut short, so that neighbours' plates stay apart. */
 const NAME_LENGTH = 12
 const BUBBLE_WIDTH = 120
@@ -111,6 +113,8 @@ interface Props {
   agents?: readonly Placed[]
   /** What they are saying. Each message shows for a few seconds, and keeps its speaker there at first. */
   said?: readonly Said[]
+  /** Icons to show over agents, by ID. A speech bubble takes an icon's place. */
+  emotes?: ReadonlyMap<string, Emote>
 }
 
 export function GeneratedWorld({
@@ -123,6 +127,7 @@ export function GeneratedWorld({
   demo = true,
   agents = NOBODY,
   said = SILENCE,
+  emotes = IDLE,
 }: Props) {
   const { scene, draw, ground, standing, bubble } = useScene(seed, mode, demo)
   const lettered = useFont()
@@ -197,6 +202,12 @@ export function GeneratedWorld({
     names.push(hang(`n${id}`, scene.nameplate(label), -3, 10_001))
     const message = speech.of(id)
     // The newest is drawn on top. A location sign is already overhead.
+    const emote = emotes.get(id)
+    // A creature on its way somewhere doesn't look like it is resting.
+    if (emote && !message && !(emote === 'rest' && walks.walking(id, now))) {
+      // Stacked with the bubbles, below them in rank, so neither covers the other.
+      bubbles.push(hang(`e${id}`, scene.icon(emote), sign ? 39 : 24, 15_000))
+    }
     if (message) bubbles.push(hang(`b${id}`, bubble(message.text), sign ? 39 : 24, 20_000 + speaking.indexOf(message)))
     return drawn
   })
