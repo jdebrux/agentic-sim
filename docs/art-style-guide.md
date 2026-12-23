@@ -98,4 +98,6 @@ Assets are made by hand or in code. Image generators are for inspiration only.
   function from voxel to material, projected into exact isometric pixels with an
   ink outline. One voxel is 2×2 px; a ground tile is 8×8 voxels. See `inn.ts`.
 - **Creatures and organic details** are text pixel maps (`drawCreature.ts`,
-  `sprites.ts`). Labels use the 3×5 font in `font.ts`.
+  `sprites.ts`).
+- **Text** is [Tiny5](https://github.com/Gissio/font_tiny5) at 8 px (OFL),
+  cut to 1-bit by `font.ts`. Characters it lacks show as `?`.

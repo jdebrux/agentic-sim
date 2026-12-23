@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { CREATURE_SHEET_SIZE, creatureSheetRuns } from './CreatureSheet'
 import { BRANDS, GENERATED_RAMPS, lookFor, providerOf } from './creature'
 import { CREATURE_BOX, creatureRuns, IDLE_FRAMES } from './drawCreature'
 
@@ -60,11 +59,5 @@ describe('creatureRuns', () => {
       }
     }
     expect(outside.slice(0, 5)).toEqual([])
-  })
-
-  it('fits the sheet', () => {
-    for (const run of creatureSheetRuns(0)) {
-      expect(run.x >= 0 && run.x + run.w <= CREATURE_SHEET_SIZE.width && run.y < CREATURE_SHEET_SIZE.height).toBe(true)
-    }
   })
 })

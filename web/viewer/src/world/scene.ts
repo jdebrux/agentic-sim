@@ -251,8 +251,8 @@ function figures(palette: Palette) {
     const short = text.slice(0, SIGN_LENGTH)
     const width = textWidth(short)
     const picture = baked(`sign ${short}`, () => [
-      ...Array.from({ length: 9 }, (_, row): Run => ({ x: 0, y: row, w: width + 4, slot: 'ink' })),
-      ...textRuns(short, 2, 2, 'cream'),
+      ...Array.from({ length: 11 }, (_, row): Run => ({ x: 0, y: row, w: width + 4, slot: 'ink' })),
+      ...textRuns(short, 2, 4, 'cream'),
     ])
     const foot = point(x, y, level)
     // Signs are drawn over everything, or a building could hide one.

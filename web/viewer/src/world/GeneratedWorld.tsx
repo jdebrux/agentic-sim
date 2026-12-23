@@ -1,5 +1,6 @@
 import { Texture } from 'pixi.js'
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { useFont } from '../art/font'
 import { PALETTES } from '../art/palette'
 import { useStep } from '../art/useStep'
 import { PixelStage } from '../pixi/PixelStage'
@@ -83,6 +84,7 @@ export function GeneratedWorld({
   agents = NOBODY,
 }: Props) {
   const { scene, draw, ground, standing } = useScene(seed, mode, demo)
+  const lettered = useFont()
   const step = useStep(animate && demo, 50)
   const living = animate && agents.length > 0
   const now = useClock(living)
@@ -124,7 +126,7 @@ export function GeneratedWorld({
     // Offset each creature's idle so a crowd doesn't move as one.
     const creature = scene.creature(model, id, at.x, at.y, level, idle + i * 7)
     const drawn = [draw(`a${id}`, creature, creature.depth)]
-    if (!sign) return drawn
+    if (!sign || !lettered) return drawn
     const label = scene.sign(sign, at.x, at.y, level)
     return [...drawn, draw(`l${id}`, label, label.depth)]
   })

@@ -2,7 +2,7 @@ import type { Graphics } from 'pixi.js'
 import { useCallback } from 'react'
 import { BRANDS, lookFor } from './creature'
 import { CREATURE_BOX, creatureRuns } from './drawCreature'
-import { textRuns, textWidth } from './font'
+import { textRuns, textWidth, useFont } from './font'
 import { PALETTES } from './palette'
 import { blockRuns, colourOf, ELEVATION, MATERIALS, type Run, TILE_W } from './pixels'
 import { useIdleFrame } from './useIdleFrame'
@@ -57,17 +57,20 @@ export function creatureSheetRuns(frame: number, stagger = 0): Run[] {
 
 export function CreatureSheet({ mode, animate }: { mode: 'day' | 'night'; animate: boolean }) {
   const frame = useIdleFrame(animate)
+  const lettered = useFont()
   const draw = useCallback(
     (g: Graphics) => {
       const palette = PALETTES[mode]
       g.clear()
+      // Without the font, the labels would be drawn in a smooth system one.
+      if (!lettered) return
       for (const run of creatureSheetRuns(frame, animate ? 3 : 0)) {
         // Labels are ink by day; at night ink would vanish into the sky.
         const paint = mode === 'night' && run.slot === 'ink' ? 'cream' : run.slot
         g.rect(run.x, run.y, run.w, 1).fill(colourOf(paint, palette))
       }
     },
-    [mode, frame, animate],
+    [mode, frame, animate, lettered],
   )
   return <pixiGraphics draw={draw} />
 }
