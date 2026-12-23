@@ -55,7 +55,10 @@ function motion(look: Look, frame: number) {
 
 type Put = (x: number, y: number, paint: number) => void
 
-export function creatureRuns(look: Look, atX: number, atY: number, frame = 0): Run[] {
+/** A passing expression, in place of the creature's own eyes. */
+export type Face = 'happy' | 'asleep' | 'dizzy'
+
+export function creatureRuns(look: Look, atX: number, atY: number, frame = 0, face?: Face): Run[] {
   const { ramp } = look
   const m = motion(look, frame)
   let rows = SHAPES[look.shape]
@@ -107,7 +110,8 @@ export function creatureRuns(look: Look, atX: number, atY: number, frame = 0): R
   }
 
   const eyeY = floor - 8
-  eyes(put, ramp, look.eyes, cx - 2 + m.glance, eyeY, m.blink)
+  if (face) expression(put, ramp, face, cx - 2, eyeY)
+  else eyes(put, ramp, look.eyes, cx - 2 + m.glance, eyeY, m.blink)
   accessory(put, ramp, look.accessory, cx, eyeY, top)
   if (look.topper !== 'none') {
     const stuck = new Map<string, { x: number; y: number; paint: number }>()
@@ -143,6 +147,16 @@ function eyes(put: Put, ramp: Ramp, kind: Eyes, x: number, y: number, blink: boo
     }
     if (!blink) put(ex, y + offset, EYE_WHITE)
   }
+}
+
+const FACES: Record<Face, readonly string[]> = {
+  happy: ['.o.', 'o.o'],
+  asleep: ['o.o', '.o.'],
+  dizzy: ['o.o', '.o.', 'o.o'],
+}
+
+function expression(put: Put, ramp: Ramp, face: Face, x: number, y: number) {
+  for (const ex of [x - 1, x + 4]) stamp(put, FACES[face], ex, y + 1, { o: ramp.outline })
 }
 
 function accessory(put: Put, ramp: Ramp, kind: Look['accessory'], cx: number, eyeY: number, top: number) {
