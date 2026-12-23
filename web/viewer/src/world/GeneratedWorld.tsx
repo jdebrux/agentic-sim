@@ -1,13 +1,15 @@
 import { Texture } from 'pixi.js'
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { useFont } from '../art/font'
+import { textWidth, useFont } from '../art/font'
 import { PALETTES } from '../art/palette'
 import { useStep } from '../art/useStep'
 import { PixelStage } from '../pixi/PixelStage'
 import type { Placed } from './agents'
 import { LANDMARK_LEVEL, type Landmark } from './generate'
 import { buildScene, type Mode, type Picture, point, type Scene } from './scene'
+import { createSpeech, type Said, wrap } from './speech'
 import { spotAt } from './spots'
+import { stack } from './stack'
 import { useClock } from './useClock'
 import { levelAt } from './walk'
 import { createWalks } from './walks'
@@ -15,6 +17,28 @@ import { createWalks } from './walks'
 export const VIEW = { width: 640, height: 360 } as const
 const STRIDE = 40
 const NOBODY: readonly Placed[] = []
+const SILENCE: readonly Said[] = []
+/** Longer names are cut short, so that neighbours' plates stay apart. */
+const NAME_LENGTH = 12
+const BUBBLE_WIDTH = 80
+/** Bubbles kept baked. Past this, the longest unused is freed. */
+const KEPT = 128
+
+interface Label {
+  key: string
+  image: HTMLCanvasElement
+  x: number
+  y: number
+  depth: number
+}
+
+const stacked = (labels: readonly Label[], towards: 'up' | 'down'): Label[] => {
+  const tops = stack(
+    labels.map(({ image, x, y }) => ({ x, y, width: image.width, height: image.height })),
+    towards,
+  )
+  return labels.map((label, i) => ({ ...label, y: tops[i] ?? label.y }))
+}
 
 /**
  * The scene and one texture per baked image, shared by every sprite that shows
@@ -32,7 +56,20 @@ function useScene(seed: number, mode: Mode, residents: boolean) {
     // Built once, so that a walking step only re-renders the walkers.
     const ground = scene.ground.map((picture, i) => draw(`g${i}`, picture, i))
     const standing = scene.sprites.map((item, i) => draw(`s${i}`, item, item.depth))
-    return { scene, textures, draw, ground, standing }
+    const bubbles = new Map<string, Picture>()
+    const bubble = (text: string) => {
+      const picture = bubbles.get(text) ?? scene.bubble(wrap(text, BUBBLE_WIDTH, textWidth))
+      bubbles.delete(text)
+      bubbles.set(text, picture)
+      const [oldest] = bubbles
+      if (oldest && bubbles.size > KEPT) {
+        bubbles.delete(oldest[0])
+        textures.get(oldest[1].image)?.destroy(true)
+        textures.delete(oldest[1].image)
+      }
+      return picture
+    }
+    return { scene, textures, draw, ground, standing, bubble }
   }, [seed, mode, residents])
 
   useEffect(
@@ -71,6 +108,8 @@ interface Props {
   demo?: boolean
   /** A run's agents, standing where it says they are. */
   agents?: readonly Placed[]
+  /** What they are saying. Each message shows for a few seconds. */
+  said?: readonly Said[]
 }
 
 export function GeneratedWorld({
@@ -82,8 +121,9 @@ export function GeneratedWorld({
   scale,
   demo = true,
   agents = NOBODY,
+  said = SILENCE,
 }: Props) {
-  const { scene, draw, ground, standing } = useScene(seed, mode, demo)
+  const { scene, draw, ground, standing, bubble } = useScene(seed, mode, demo)
   const lettered = useFont()
   const step = useStep(animate && demo, 50)
   const living = animate && agents.length > 0
@@ -92,6 +132,7 @@ export function GeneratedWorld({
     () => createWalks(scene.route, window.matchMedia('(prefers-reduced-motion: reduce)').matches),
     [scene],
   )
+  const speech = useMemo(() => createSpeech(), [])
   // The camera is the middle of the view, so that zooming keeps it in place.
   const [moved, setMoved] = useState<{ x: number; y: number }>()
   const wanted = moved ?? focusPoint(scene, focus)
@@ -118,7 +159,12 @@ export function GeneratedWorld({
   }
 
   const idle = living ? Math.floor(now / 50) : 0
-  const standingAgents = agents.flatMap(({ id, model, landmark, place, sign }, i) => {
+  // Zoomed all the way out, text would cover the island.
+  const labelled = lettered && (scale === undefined || scale >= 2)
+  const speaking = speech(said, now)
+  const names: Label[] = []
+  const bubbles: Label[] = []
+  const standingAgents = agents.flatMap(({ id, name, model, landmark, place, sign }, i) => {
     const origin = scene.world.origins[landmark]
     const [dx, dy] = spotAt(landmark, place)
     const at = walks(id, { x: origin.col * 8 + dx, y: origin.row * 8 + dy }, now)
@@ -126,10 +172,36 @@ export function GeneratedWorld({
     // Offset each creature's idle so a crowd doesn't move as one.
     const creature = scene.creature(model, id, at.x, at.y, level, idle + i * 7)
     const drawn = [draw(`a${id}`, creature, creature.depth)]
-    if (!sign || !lettered) return drawn
-    const label = scene.sign(sign, at.x, at.y, level)
-    return [...drawn, draw(`l${id}`, label, label.depth)]
+    if (sign && lettered) {
+      const board = scene.sign(sign, at.x, at.y, level)
+      drawn.push(draw(`l${id}`, board, board.depth))
+    }
+    if (!labelled) return drawn
+
+    const foot = point(at.x, at.y, level)
+    const hang = (key: string, { image, x, y }: Picture, above: number, depth: number): Label => ({
+      key,
+      image,
+      x: foot.x + x,
+      y: foot.y - above + y,
+      depth,
+    })
+    const label = name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH - 2)}..` : name
+    names.push(hang(`n${id}`, scene.nameplate(label), -3, 10_001))
+    const order = speaking.findIndex((message) => message.actorId === id)
+    const message = speaking[order]
+    // The newest is drawn on top. A location sign is already overhead.
+    if (message) bubbles.push(hang(`b${id}`, bubble(message.text), sign ? 39 : 24, 20_000 + order))
+    return drawn
   })
+  // The newest bubble stays by its speaker, and older ones make way above it.
+  const labels = [
+    ...stacked(names, 'down'),
+    ...stacked(
+      bubbles.sort((a, b) => b.depth - a.depth),
+      'up',
+    ),
+  ].map(({ key, depth, ...picture }) => draw(key, picture, depth))
 
   const { generate, bake } = scene.timings
   return (
@@ -167,6 +239,7 @@ export function GeneratedWorld({
             {standing}
             {demo && scene.walkers(step).map((walker, i) => draw(`w${i}`, walker, walker.depth))}
             {standingAgents}
+            {labels}
           </pixiContainer>
         </pixiContainer>
       </PixelStage>

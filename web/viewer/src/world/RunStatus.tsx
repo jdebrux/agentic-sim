@@ -1,5 +1,6 @@
 import type { Connection } from '../api/store'
 import type { Placed } from './agents'
+import type { Said } from './speech'
 
 const PANEL = {
   position: 'absolute',
@@ -16,9 +17,11 @@ interface Props {
   connection: Connection
   tick: number | undefined
   agents: readonly Placed[]
+  said?: readonly Said[]
 }
 
-export function RunStatus({ connection, tick, agents }: Props) {
+export function RunStatus({ connection, tick, agents, said = [] }: Props) {
+  const names = new Map(agents.map((agent) => [agent.id, agent.name]))
   const at = tick === undefined ? '' : ` · tick ${tick}`
   const offline = agents.filter((agent) => !agent.connected).length
   const words: Record<Connection, string> = {
@@ -38,6 +41,13 @@ export function RunStatus({ connection, tick, agents }: Props) {
         {agents.map((agent) => (
           <li key={agent.id}>
             {agent.name} is at {agent.location}
+          </li>
+        ))}
+      </ul>
+      <ul style={HIDDEN} aria-label="Messages" aria-live="polite">
+        {said.map(({ seq, actorId, text }) => (
+          <li key={seq}>
+            {names.get(actorId) ?? actorId} says: {text}
           </li>
         ))}
       </ul>

@@ -60,6 +60,37 @@ export const RecordedRun = meta.story({
   },
 })
 
+const meeting = [
+  { id: 'ada', name: 'Ada', model: 'anthropic/claude' },
+  { id: 'bo', name: 'Bartholomew the Bold', model: 'openai/gpt' },
+  { id: 'cy', name: 'Cy', model: 'gemini/pro' },
+].map((agent) => ({ ...agent, location: 'loc_default', connected: true }))
+
+const chat = (seq: number, actor: string, message: string) => ({
+  seq,
+  tick: 0,
+  type: 'speak',
+  actor_id: actor,
+  payload: { message },
+})
+
+export const Chatting = meta.story({
+  args: {
+    run: 'chat',
+    connect: replay([
+      { seq: 1, type: 'run_start', payload: { tick_ms: 1000, locations: [], agents: meeting } },
+      { seq: 2, type: 'tick', payload: { snapshot: { timestep: 0, agents: meeting, locations: [] } } },
+      chat(3, 'ada', 'Hello! Fancy a trade?'),
+      chat(4, 'bo', 'Zoë says the café by the clock tower is lovely at this time of day 🌸'),
+    ]),
+  },
+  play: async ({ canvas }) => {
+    const stage = await canvas.findByRole('img', { name: 'Generated world, seed 1, day' })
+    await waitFor(() => expect(stage).toHaveAttribute('data-ready'))
+    await expect(canvas.getByRole('list', { name: 'Messages' })).toHaveTextContent('Ada says: Hello!')
+  },
+})
+
 export const UnknownLocation = meta.story({
   args: {
     run: 'cave',

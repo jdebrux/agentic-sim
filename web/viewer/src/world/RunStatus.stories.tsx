@@ -34,3 +34,9 @@ export const Connecting = meta.story({ args: { connection: 'connecting', tick: u
 export const Ended = meta.story({ args: { connection: 'ended' } })
 export const Failed = meta.story({ args: { connection: 'failed', tick: undefined, agents: [] } })
 export const AgentOffline = meta.story({ args: { agents: [alice, { ...alice, id: 'bob', connected: false }] } })
+export const Said = meta.story({
+  args: { said: [{ seq: 6, actorId: 'alice', text: 'Fancy a trade?' }] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('list', { name: 'Messages' })).toHaveTextContent('Alice says: Fancy a trade?')
+  },
+})

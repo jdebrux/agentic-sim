@@ -2,12 +2,12 @@
 
 import { lookFor } from '../art/creature'
 import { CREATURE_BOX, creatureRuns, IDLE_FRAMES } from '../art/drawCreature'
-import { textRuns, textWidth } from '../art/font'
+import { CAP_HEIGHT, textRuns, textWidth } from '../art/font'
 import { LIGHTS, PARK_PROPS, PARK_TERRAIN, PLAZA_PROPS, PLAZA_TERRAIN, type Placement } from '../art/landmarks'
 import { ITEMS, LAMPS, lightPool, MARKET_ORIGIN, AGENTS as RESIDENTS, TERRAIN } from '../art/market'
 import { BUSH, TREE_MODEL } from '../art/marketModels'
 import { PALETTES, type Palette } from '../art/palette'
-import { colourOf, type Run } from '../art/pixels'
+import { colourOf, type Paint, type Run } from '../art/pixels'
 import { type Model, renderModel } from '../art/solid'
 import { BLOSSOM_TREE } from '../art/worldModels'
 import {
@@ -86,6 +86,10 @@ export interface Scene {
   creature: (model: string, id: string, x: number, y: number, level: number, step: number) => Sprite
   /** A small sign hanging over a world voxel. */
   sign: (text: string, x: number, y: number, level: number) => Sprite
+  /** A name on a plate, placed from the middle of its top edge. */
+  nameplate: (name: string) => Picture
+  /** A speech bubble, placed from the tip of its tail. Not cached: what is said has no end. */
+  bubble: (lines: readonly string[]) => Picture
   /** The way on foot between two voxels. */
   route: (from: Point, to: Point) => Point[] | undefined
   timings: { generate: number; bake: number }
@@ -226,6 +230,36 @@ const AGENTS = [
 /** Longer location names are cut off, so one can't cover the island. */
 const SIGN_LENGTH = 20
 
+/** Rows from one line of text to the next. */
+const LINE = 9
+const PAD = 2
+
+/** Lines of text, centred on a filled box that grows to hold accents and tails. */
+function plate(lines: readonly string[], fill: Paint, paint: Paint) {
+  const width = Math.max(1, ...lines.map(textWidth)) + PAD * 2
+  const middle = Math.floor(width / 2)
+  const text = lines.flatMap((line, i) => textRuns(line, middle - Math.floor(textWidth(line) / 2), i * LINE, paint))
+  const top = Math.min(-PAD, ...text.map((run) => run.y - 1))
+  const end = Math.max((lines.length - 1) * LINE + CAP_HEIGHT + PAD, ...text.map((run) => run.y + 2))
+  const box = Array.from({ length: end - top }, (_, row): Run => ({ x: 0, y: top + row, w: width, slot: fill }))
+  return { runs: [...box, ...text], width, middle, top, end }
+}
+
+/** A plate with an outline, cut corners and a tail pointing down. */
+function bubbleRuns(lines: readonly string[]) {
+  const { runs, width, middle, top, end } = plate(lines, 'cream', 'ink')
+  const ink = (x: number, y: number, w: number): Run => ({ x, y, w, slot: 'ink' })
+  const sides = Array.from({ length: end - top }, (_, row) => [ink(-1, top + row, 1), ink(width, top + row, 1)])
+  const tail = [
+    ink(middle - 2, end, 5),
+    { x: middle - 1, y: end, w: 3, slot: 'cream' } as const,
+    ink(middle - 1, end + 1, 3),
+    { x: middle, y: end + 1, w: 1, slot: 'cream' } as const,
+    ink(middle, end + 2, 1),
+  ]
+  return [...runs, ...sides.flat(), ink(0, top - 1, width), ink(0, end, width), ...tail]
+}
+
 /** Creatures and signs, baked on first use and then shared. */
 function figures(palette: Palette) {
   const cache = new Map<string, Picture>()
@@ -247,19 +281,31 @@ function figures(palette: Palette) {
     }
   }
 
+  /** A picture to be placed from its bottom or top middle. */
+  const hung = (picture: Picture, from: 'top' | 'bottom'): Picture => ({
+    image: picture.image,
+    x: -Math.floor(picture.image.width / 2),
+    y: from === 'top' ? 0 : -picture.image.height,
+  })
+
+  const nameplate: Scene['nameplate'] = (name) =>
+    hung(
+      baked(`name ${name}`, () => plate([name], 'ink', 'cream').runs),
+      'top',
+    )
+
+  const bubble: Scene['bubble'] = (lines) => hung(bakeRuns(bubbleRuns(lines), palette), 'bottom')
+
   const sign: Scene['sign'] = (text, x, y, level) => {
     const short = text.slice(0, SIGN_LENGTH)
-    const width = textWidth(short)
-    const picture = baked(`sign ${short}`, () => [
-      ...Array.from({ length: 11 }, (_, row): Run => ({ x: 0, y: row, w: width + 4, slot: 'ink' })),
-      ...textRuns(short, 2, 4, 'cream'),
-    ])
+    const picture = baked(`sign ${short}`, () => plate([short], 'ink', 'cream').runs)
+    const at = hung(picture, 'bottom')
     const foot = point(x, y, level)
     // Signs are drawn over everything, or a building could hide one.
-    return { image: picture.image, x: foot.x - Math.floor(width / 2) - 2, y: foot.y - 36, depth: 10_000 }
+    return { image: at.image, x: foot.x + at.x, y: foot.y - 27 + at.y, depth: 10_000 }
   }
 
-  return { creature, sign }
+  return { creature, sign, nameplate, bubble }
 }
 
 /** Sample creatures walking the route there and back. */
@@ -394,7 +440,7 @@ export function buildScene(seed: number, mode: Mode, residents = true): Scene {
     put(picture, origin.x - MARKET_ORIGIN.x, origin.y - MARKET_ORIGIN.y, item.depth + (market.col + market.row) * 8)
   }
 
-  const { creature, sign } = figures(palette)
+  const { creature, sign, nameplate, bubble } = figures(palette)
   const walk = walkers(world, creature)
   sprites.sort((a, b) => a.depth - b.depth)
   // Built on the first walk: a still world never needs it.
@@ -411,6 +457,8 @@ export function buildScene(seed: number, mode: Mode, residents = true): Scene {
     walkers: walk,
     creature,
     sign,
+    nameplate,
+    bubble,
     timings: { generate: generated - started, bake: performance.now() - generated },
   }
 }

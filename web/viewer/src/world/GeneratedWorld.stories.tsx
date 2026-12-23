@@ -16,6 +16,20 @@ export const Market = meta.story({ args: { focus: 'market' } })
 export const Park = meta.story({ args: { focus: 'park' } })
 export const ParkNight = meta.story({ args: { focus: 'park', mode: 'night' } })
 
+const speaker = {
+  id: 'ada',
+  name: 'Ada',
+  model: 'anthropic/claude',
+  location: 'loc_default',
+  connected: true,
+  landmark: 'plaza',
+  place: 0,
+} as const
+
+export const Talking = meta.story({
+  args: { demo: false, scale: 3, agents: [speaker], said: [{ seq: 1, actorId: 'ada', text: 'Hello there!' }] },
+})
+
 export const Renders = meta.story({
   args: { animate: false },
   play: async ({ canvas, userEvent }) => {

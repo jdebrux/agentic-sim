@@ -6,6 +6,7 @@ import { useDevicePixelRatio } from '../pixi/useDevicePixelRatio'
 import { placeAgents } from './agents'
 import { GeneratedWorld } from './GeneratedWorld'
 import { RunStatus } from './RunStatus'
+import { saidLately } from './speech'
 import { clampZoom, MAX_ZOOM, MIN_ZOOM, startingZoom, viewAt } from './zoom'
 
 /** Wheel travel for one zoom step. Trackpads send many small movements. */
@@ -27,6 +28,7 @@ export function WorldViewer({ seed, run, connect }: Props) {
   const log = useStore(store, (state) => state.log)
   const connection = useStore(store, (state) => state.connection)
   const agents = useMemo(() => placeAgents(log), [log])
+  const said = useMemo(() => saidLately(log), [log])
 
   useEffect(() => {
     if (run) return watchRun(store, run, connect)
@@ -87,11 +89,12 @@ export function WorldViewer({ seed, run, connect }: Props) {
           animate
           demo={false}
           agents={agents}
+          said={said}
           scale={zoom}
           view={viewAt(size, dpr, zoom)}
         />
       )}
-      {run && <RunStatus connection={connection} tick={log.snapshots.at(-1)?.tick} agents={agents} />}
+      {run && <RunStatus connection={connection} tick={log.snapshots.at(-1)?.tick} agents={agents} said={said} />}
       <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4 }}>
         <button
           type="button"
