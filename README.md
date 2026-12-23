@@ -144,6 +144,11 @@ Any process that can serve an A2A Agent Card and respond to `SendMessage` qualif
 }
 ```
 
+`recent_events` holds what the agent witnessed in the last tick: what happened
+where it was, plus anything aimed at it. A move is seen at both ends, and a
+failed action only by the agent that tried it. Moves apply after everything
+else, so agents who decide while together can still reach each other.
+
 ...and must reply with exactly one JSON object describing an action:
 
 ```json

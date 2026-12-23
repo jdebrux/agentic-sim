@@ -49,6 +49,7 @@ one JSON document.
 
 Actions stamped `tick: T` are applied to the world at timestep `T` and produce
 the snapshot stamped `T + 1`. Snapshot 0 is the state before anything happened.
+Within a tick, moves are applied after all other actions.
 
 ## State and story
 

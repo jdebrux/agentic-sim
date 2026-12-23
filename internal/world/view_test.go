@@ -1,6 +1,9 @@
 package world
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // TestNewWorldView validates snapshot contents for self, others, locations, and recent events.
 func TestNewWorldView(t *testing.T) {
@@ -9,10 +12,10 @@ func TestNewWorldView(t *testing.T) {
 		w.Timestep = 3
 		addAgent(t, w, "agent-1", "loc_default")
 		addAgent(t, w, "agent-2", "loc_default")
-		addEvent(t, w, Event{ID: "evt-1", Tick: 1, ActorID: "agent-1"})
-		addEvent(t, w, Event{ID: "evt-2", Tick: 2, ActorID: "agent-2"})
+		addEvent(t, w, Event{ID: "evt-1", Tick: 2, ActorID: "agent-1", Witnesses: []string{"agent-1"}})
+		addEvent(t, w, Event{ID: "evt-2", Tick: 2, ActorID: "agent-2", Witnesses: []string{"agent-1", "agent-2"}})
 
-		view := NewWorldView(w, "agent-1", 10)
+		view := NewWorldView(w, "agent-1")
 
 		if view.WorldID != w.ID {
 			t.Fatalf("expected WorldID %s, got %s", w.ID, view.WorldID)
@@ -34,19 +37,19 @@ func TestNewWorldView(t *testing.T) {
 		}
 	})
 
-	t.Run("truncates recent events when limit is set", func(t *testing.T) {
+	t.Run("holds only what the agent witnessed in the last tick", func(t *testing.T) {
 		w := NewWorld()
-		addEvent(t, w, Event{ID: "evt-1", Tick: 1})
-		addEvent(t, w, Event{ID: "evt-2", Tick: 2})
-		addEvent(t, w, Event{ID: "evt-3", Tick: 3})
-
-		view := NewWorldView(w, "agent-missing", 2)
-
-		if len(view.RecentEvents) != 2 {
-			t.Fatalf("expected 2 events, got %d", len(view.RecentEvents))
+		w.Timestep = 5
+		addEvent(t, w, Event{ID: "old", Tick: 3, Witnesses: []string{"a"}})
+		addEvent(t, w, Event{ID: "elsewhere", Tick: 4, Witnesses: []string{"b"}})
+		for i := range 20 {
+			addEvent(t, w, Event{ID: fmt.Sprint(i), Tick: 4, Witnesses: []string{"a", "b"}})
 		}
-		if view.RecentEvents[0].ID != "evt-2" || view.RecentEvents[1].ID != "evt-3" {
-			t.Fatalf("expected last two events [evt-2 evt-3], got [%s %s]", view.RecentEvents[0].ID, view.RecentEvents[1].ID)
+
+		events := NewWorldView(w, "a").RecentEvents
+
+		if len(events) != 20 || events[0].ID != "0" || events[19].ID != "19" {
+			t.Fatalf("expected all 20 witnessed events in order, got %+v", events)
 		}
 	})
 
@@ -54,7 +57,7 @@ func TestNewWorldView(t *testing.T) {
 		w := NewWorld()
 		addAgent(t, w, "agent-present", "loc_default")
 
-		view := NewWorldView(w, "agent-missing", 5)
+		view := NewWorldView(w, "agent-missing")
 
 		if view.Self.ID != "" {
 			t.Fatalf("expected zero-value Self when agent missing, got %s", view.Self.ID)

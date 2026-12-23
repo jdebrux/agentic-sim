@@ -2,6 +2,7 @@ package simulation
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -58,7 +59,7 @@ func TestEngineHandleAction(t *testing.T) {
 			Location: "loc_target",
 		}
 
-		engine.handleAction(context.Background(), action)
+		engine.handleAction(context.Background(), action, engine.locations())
 
 		if got := w.Agents["agent-1"].Location; got != "loc_target" {
 			t.Fatalf("expected agent location loc_target, got %s", got)
@@ -85,7 +86,7 @@ func TestEngineHandleAction(t *testing.T) {
 			Location: "loc_missing",
 		}
 
-		engine.handleAction(context.Background(), action)
+		engine.handleAction(context.Background(), action, engine.locations())
 
 		if got := w.Agents["agent-1"].Location; got != "loc_default" {
 			t.Fatalf("expected agent location loc_default, got %s", got)
@@ -113,7 +114,7 @@ func TestEngineHandleAction(t *testing.T) {
 			TargetID: "",
 		}
 
-		engine.handleAction(context.Background(), action)
+		engine.handleAction(context.Background(), action, engine.locations())
 
 		if len(w.Events) != 1 {
 			t.Fatalf("expected 1 event, got %d", len(w.Events))
@@ -137,7 +138,7 @@ func TestEngineHandleAction(t *testing.T) {
 			Message:  "hi",
 		}
 
-		engine.handleAction(context.Background(), action)
+		engine.handleAction(context.Background(), action, engine.locations())
 
 		if len(w.Events) != 1 {
 			t.Fatalf("expected 1 event, got %d", len(w.Events))
@@ -158,7 +159,7 @@ func TestEngineHandleAction(t *testing.T) {
 			Type:     world.ActionInteract,
 		}
 
-		engine.handleAction(context.Background(), action)
+		engine.handleAction(context.Background(), action, engine.locations())
 
 		if len(w.Events) != 1 {
 			t.Fatalf("expected 1 event, got %d", len(w.Events))
@@ -180,7 +181,7 @@ func TestEngineHandleAction(t *testing.T) {
 			Type:     world.ActionTrade,
 		}
 
-		engine.handleAction(context.Background(), action)
+		engine.handleAction(context.Background(), action, engine.locations())
 
 		if len(w.Events) != 1 {
 			t.Fatalf("expected 1 event, got %d", len(w.Events))
@@ -204,7 +205,7 @@ func TestEngineHandleAction(t *testing.T) {
 			Type:     world.ActionTrade,
 		}
 
-		engine.handleAction(context.Background(), action)
+		engine.handleAction(context.Background(), action, engine.locations())
 
 		if len(w.Events) != 1 {
 			t.Fatalf("expected 1 event, got %d", len(w.Events))
@@ -229,7 +230,7 @@ func TestEngineHandleAction(t *testing.T) {
 			Type:     world.ActionTrade,
 		}
 
-		engine.handleAction(context.Background(), action)
+		engine.handleAction(context.Background(), action, engine.locations())
 
 		if len(w.Events) != 1 {
 			t.Fatalf("expected 1 event, got %d", len(w.Events))
@@ -485,6 +486,48 @@ func TestEngineDecideActionsRunsInParallel(t *testing.T) {
 	for _, a := range actions {
 		if a.Type != world.ActionSpeak {
 			t.Fatalf("expected speak action from slow agent, got %s", a.Type)
+		}
+	}
+}
+
+func TestEngineApplyActionsHearing(t *testing.T) {
+	engine := NewEngineWithConfig(EngineConfig{Agents: []AgentRegistration{
+		{ID: "leaver", Location: "loc_park", Energy: 100},
+		{ID: "greeter", Location: "loc_park", Energy: 100},
+		{ID: "far", Location: "loc_market", Energy: 100},
+		{ID: "host", Location: "loc_default", Energy: 100},
+	}})
+
+	// The move comes first in client order, and MUST still not spoil the greeting.
+	engine.applyActions(context.Background(), []world.AgentAction{
+		{ActorID: "leaver", Type: world.ActionMove, Location: "loc_default"},
+		{ActorID: "greeter", Type: world.ActionGreet, TargetID: "leaver", Message: "bye"},
+		{ActorID: "far", Type: world.ActionGreet, TargetID: "greeter", Message: "hello?"},
+	})
+	engine.World.Advance(context.Background())
+
+	heard := func(id string) []string {
+		got := []string{}
+		for _, event := range world.NewWorldView(engine.World, id).RecentEvents {
+			got = append(got, event.ActorID+" "+event.Type)
+		}
+		return got
+	}
+	for id, want := range map[string][]string{
+		"leaver":  {"greeter greet", "leaver move"},
+		"greeter": {"greeter greet", "leaver move"},
+		// A failed greeting reaches nobody but the one who tried it.
+		"far": {"far greet"},
+		// Arrivals are seen where they end.
+		"host": {"leaver move"},
+	} {
+		if got := heard(id); !slices.Equal(got, want) {
+			t.Errorf("%s: expected %v, got %v", id, want, got)
+		}
+	}
+	for _, event := range engine.World.Events {
+		if event.ActorID == "greeter" && event.Payload["error"] != nil {
+			t.Errorf("expected the greeting to land, got %v", event.Payload["error"])
 		}
 	}
 }
