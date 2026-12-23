@@ -41,8 +41,9 @@ The generator gives each tile a height and a ground type, and nothing else.
 - Borders wander off the tile grid. Landmarks, roads and stairs stay square.
 - The island has one rounded outline.
 - Terrain keeps the flat style: solid colour, sparse dots, plain earth sides.
-- Below a thin crust of earth hang large isometric blocks of grey rock, deepest
-  in the middle. Each shows a lit face and a shaded face, with no joint lines.
+- Below a thin crust of earth hang tiers of isometric blocks of warm rock,
+  deepest in the middle, with a few small rocks adrift. Every edge is vertical or
+  2:1.
   Waterfalls hang clear of the rock and break into strands.
 
 Each area has one landmark and reads at a glance:

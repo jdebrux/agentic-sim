@@ -23,19 +23,7 @@ import {
   type World,
 } from './generate'
 import { PINE, ROCK, WILDFLOWERS } from './natureModels'
-import {
-  type Cell,
-  CUT,
-  cellRuns,
-  crag,
-  type Ground,
-  organic,
-  type RockStyle,
-  STAIRS,
-  STEP,
-  type Underside,
-  underside,
-} from './terrain'
+import { type Cell, CUT, cellRuns, type Ground, organic, STAIRS, STEP, type Underside, underside } from './terrain'
 import { type Point, walkGrid } from './walk'
 
 export type Mode = 'day' | 'night'
@@ -164,7 +152,7 @@ function bakeRuns(runs: readonly Run[], palette: Palette): Picture {
 }
 
 /** The world's tiles as the terrain renderer wants them: cells with bent borders. */
-function terrainOf(world: World, rock: RockStyle) {
+function terrainOf(world: World) {
   // The renderer cuts the outline, so it needs ground everywhere: a tile past
   // the edge borrows from the nearest one towards the middle. A gap here would
   // show as a slot of sky through the island.
@@ -182,7 +170,7 @@ function terrainOf(world: World, rock: RockStyle) {
   }
   const map = organic(cellAt, TILES, world.seed, straight)
   const cells = WORLD_TILES * CUT
-  const under = (rock === 'crag' ? crag : underside)(map, cells, cells, { x: MIDDLE, y: HEADROOM }, MIDDLE)
+  const under = underside(map, cells, cells, { x: MIDDLE, y: HEADROOM }, MIDDLE)
 
   const drawWith = (shape: Underside) => (col: number, row: number) => {
     const x = MIDDLE + (col - row) * (16 / CUT)
@@ -360,13 +348,13 @@ function walkers(world: World, creature: Scene['creature']): Scene['walkers'] {
 const RESIDENT_IDS: ReadonlySet<string> = new Set(RESIDENTS.map((resident) => resident.id))
 
 /** `residents` adds sample creatures. A live view MUST NOT show agents that don't exist. */
-export function buildScene(seed: number, mode: Mode, residents = true, rock: RockStyle = 'columns'): Scene {
+export function buildScene(seed: number, mode: Mode, residents = true): Scene {
   const started = performance.now()
   const world = generateWorld(seed, LANDMARKS)
   const generated = performance.now()
   const palette = PALETTES[mode]
 
-  const draw = terrainOf(world, rock)
+  const draw = terrainOf(world)
   const ground: Picture[] = [bakeRuns(draw.rock, palette)]
   const chunks = WORLD_TILES / CHUNK
   // Far chunks first: nearer ground covers the sides of what lies behind it.

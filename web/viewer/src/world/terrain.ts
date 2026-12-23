@@ -49,11 +49,7 @@ export interface Underside {
   middle: number
   /** Rock drawn once, behind the island. */
   rock: Run[]
-  /** True if the crust of earth is one even band. */
-  even?: boolean
 }
-
-export type RockStyle = 'columns' | 'crag'
 
 /** The lowest point of the outline in each pixel column, ignoring height. */
 function lowestEdge(map: HeightMap, cols: number, rows: number, origin: { x: number; y: number }) {
@@ -69,67 +65,6 @@ function lowestEdge(map: HeightMap, cols: number, rows: number, origin: { x: num
     }
   }
   return lowest
-}
-
-/**
- * The rock under a map of cols×rows cells, drawn from the given origin: large
- * isometric blocks, shallow at the tips and deep in the middle. Each block shows
- * a lit left face, a shaded right face and a smaller stepped tip.
- */
-export function underside(
-  map: HeightMap,
-  cols: number,
-  rows: number,
-  origin: { x: number; y: number },
-  middle: number,
-): Underside {
-  const lowest = lowestEdge(map, cols, rows, origin)
-  const left = Math.min(...lowest.keys())
-  const right = Math.max(...lowest.keys())
-  const half = (right - left) / 2
-  const depth = Math.min(96, half * 0.4)
-  // A bigger island needs bigger blocks, or they read as organ pipes.
-  const scale = Math.max(1, Math.min(2.2, half / 200))
-  /** 0 at the tips of the island, 1 in the middle. */
-  const central = (x: number) => Math.max(0, 1 - (Math.abs(x - left - half) / half) ** 1.6)
-  const taper = (x: number) => 20 + depth * central(x)
-  const edge = (x: number) => lowest.get(Math.max(left, Math.min(right, x))) ?? 0
-
-  // A thin backing closes the gaps between blocks.
-  const pixels = new Map<number, { bottom: number; slot: Slot }>()
-  for (const [x, y] of lowest) {
-    pixels.set(x, { bottom: Math.round(y + CRUST + taper(x) * 0.62), slot: x < middle ? 'rockDark' : 'shade' })
-  }
-
-  const blocks: { from: number; width: number; bottom: number }[] = []
-  for (let from = left, i = 0; from < right; i++) {
-    // Wider towards the middle, or the lowest point looks like stilts.
-    const width = Math.round((24 + Math.floor(random(41, i, 0) * 4) * 10) * (1 + central(from) * 0.6) * scale)
-    const centre = Math.min(right, from + Math.floor(width / 2))
-    const bottom = Math.round(edge(centre) + CRUST + taper(centre) * (0.72 + random(43, i, 0) * 0.28))
-    blocks.push({ from, width, bottom })
-    const tip = Math.round(width * 0.45)
-    const offset = Math.round(random(45, i, 0) * (width - tip))
-    blocks.push({ from: from + offset, width: tip, bottom: bottom + 10 + Math.round(random(47, i, 0) * 10) })
-    from += width - 6
-  }
-  // Longer blocks stand in front of shorter ones.
-  for (const { from, width, bottom } of blocks.sort((a, b) => a.bottom - b.bottom)) {
-    const ridge = from + width / 2
-    for (let x = from; x < Math.min(from + width, right + 1); x++) {
-      const y = bottom - Math.floor(Math.abs(x - ridge) / 2)
-      const behind = pixels.get(x)
-      // A block only shows where it reaches past what is already there.
-      if (behind && y > behind.bottom - 24)
-        pixels.set(x, { bottom: Math.max(y, behind.bottom), slot: x < ridge ? 'rock' : 'rockDark' })
-    }
-  }
-
-  const rock: Run[] = []
-  for (const [x, { bottom, slot }] of pixels) {
-    for (let y = edge(x); y <= bottom; y++) rock.push({ x, y, w: 1, slot: y === bottom ? 'ink' : slot })
-  }
-  return { middle, rock }
 }
 
 /**
@@ -176,10 +111,10 @@ function adrift(cx: number, top: number, width: number): Run[] {
 }
 
 /**
- * The underside as one piece of rock: lit on the left, shaded on the right and
- * darker towards its points, cut into blocks and ledges.
+ * The rock under a map of cols×rows cells, drawn from the given origin: tiers of
+ * isometric blocks, lit on the left and shaded on the right.
  */
-export function crag(
+export function underside(
   map: HeightMap,
   cols: number,
   rows: number,
@@ -254,7 +189,7 @@ export function crag(
     rock.push(...adrift(at.x, at.y, size))
   }
 
-  return { middle, rock, even: true }
+  return { middle, rock }
 }
 
 /** One tile's worth of steps, climbing towards the back right. */
@@ -332,8 +267,7 @@ export function cellRuns(map: HeightMap, col: number, row: number, x: number, y:
 
     const front = lit ? frontLeft : frontRight
     // The outline shows a crust of earth over the rock. Water keeps falling past it.
-    const ragged = under.even ? 0 : Math.floor(random(19, Math.floor(px / 8), 1) * 3) * 3
-    const crust = cell.level * STEP + CRUST + ragged
+    const crust = cell.level * STEP + CRUST
     const falls = !front && cell.ground === 'water'
     // Each thin strand of a fall ends at its own length, then drips once.
     const strand = Math.floor(px / 3)

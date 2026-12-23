@@ -61,9 +61,8 @@ export const Acting = meta.story({
 /** The whole island, to judge its underside. */
 const whole = { demo: false, view: { width: 1280, height: 860 } } as const
 
-export const RockColumns = meta.story({ args: whole })
-export const RockCrag = meta.story({ args: { ...whole, rock: 'crag' } })
-export const RockCragNight = meta.story({ args: { ...whole, rock: 'crag', mode: 'night' } })
+export const Whole = meta.story({ args: whole })
+export const WholeNight = meta.story({ args: { ...whole, mode: 'night' } })
 
 export const Renders = meta.story({
   args: { animate: false },
