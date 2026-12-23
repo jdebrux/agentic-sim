@@ -177,7 +177,7 @@ function adrift(cx: number, top: number, width: number): Run[] {
 
 /**
  * The underside as one piece of rock: lit on the left, shaded on the right and
- * darker towards its points, cut into wedges and ledges.
+ * darker towards its points, cut into blocks and ledges.
  */
 export function crag(
   map: HeightMap,
@@ -192,45 +192,53 @@ export function crag(
   const width = right - left
   const deepest = width * 0.17
 
-  // Wedges of uneven width, each with its own ridge and ledges.
-  const wedges: { from: number; to: number; ridge: number; ledges: number[] }[] = []
-  for (let from = left - 40, i = 0; from < right + 40; i++) {
-    const to = from + 34 + Math.floor(random(61, i, 0) * 70)
-    const ridge = from + (to - from) * (0.35 + random(63, i, 0) * 0.3)
-    const ledges = [0.3 + random(65, i, 0) * 0.2, 0.62 + random(67, i, 0) * 0.2]
-    wedges.push({ from, to, ridge, ledges })
-    from = to
+  // Overlapping blocks, each with a corner to the front: deep ones make the
+  // outline and shallow ones stand before them. Every edge MUST be vertical or
+  // 2:1, as on the rest of the island.
+  const blocks: { ridge: number; half: number; corner: number }[] = []
+  for (const [tier, share] of [1, 0.55].entries()) {
+    for (let ridge = left + tier * WIDE * 3, i = 0; ridge <= right + 40; i++) {
+      const half = WIDE * (5 + Math.floor(random(61 + tier, i, 0) * 3))
+      const at = Math.max(left, Math.min(right, ridge))
+      const hang = 24 + Math.round((outlineAt((at - left) / width) * deepest * share) / 8) * 8
+      blocks.push({ ridge, half, corner: (lowest.get(at) ?? 0) + CRUST + hang })
+      // Close enough to overlap, so no sky shows between them.
+      ridge += WIDE * (4 + Math.floor(random(63 + tier, i, 0) * 4))
+    }
   }
 
   const ends = new Map<number, number>()
   const rock: Run[] = []
   const tones = ['cragLit', 'crag', 'cragDark', 'cragDeep'] as const
   for (const [x, edge] of lowest) {
-    const seam = edge + CRUST + 1
-    const hang = outlineAt((x - left) / width)
-    // Short ragged steps keep the long slopes from looking ruled.
-    const bottom = Math.round(seam + 8 + hang * deepest + Math.floor(random(69, Math.floor(x / 7), 0) * 3) * 3)
+    const faces = blocks
+      .filter((block) => Math.abs(x - block.ridge) <= block.half)
+      .map((block) => ({ ridge: block.ridge, bottom: block.corner - Math.floor(Math.abs(x - block.ridge) / 2) }))
+      // The shallowest block is nearest the front.
+      .sort((a, b) => a.bottom - b.bottom)
+    const bottom = Math.max(edge + CRUST + 8, faces.at(-1)?.bottom ?? 0)
     ends.set(x, bottom)
-    for (let y = seam; y <= bottom; y++) {
-      const down = (y - seam) / deepest
-      // Wedges lean in towards the middle as they fall.
-      const leaning = x + (x - (left + width / 2)) * down * 0.45
-      const wedge = wedges.find((w) => leaning >= w.from && leaning < w.to) ?? (wedges[0] as (typeof wedges)[number])
-      const lit = leaning < wedge.ridge
-      // Each wedge darkens at its own depth, so no line rules across the rock.
-      const dim = 0.4 + random(71, Math.floor(wedge.from), 0) * 0.45
-      let tone = (x < middle ? 0 : 2) + (lit ? 0 : 1) + (down > dim ? 1 : 0)
-      // Ledges run along the isometric axes: a lit lip over its own shadow.
-      for (const [n, ledge] of wedge.ledges.entries()) {
-        const at = Math.round(
-          seam + ledge * deepest * (n === 0 ? 0.8 : 1) + ((lit ? 1 : -1) * (leaning - wedge.ridge)) / 2,
-        )
-        if (y >= at && y < at + 2) tone -= 1
-        else if (y >= at + 2 && y < at + 6) tone += 1
-      }
-      const slot = y === bottom ? 'ink' : y < seam + 4 ? 'cragDeep' : (tones[Math.max(0, Math.min(3, tone))] as Slot)
+    // Starts behind the crust, or sky shows where the two edges step apart.
+    for (let y = edge + CRUST - 3; y <= bottom; y++) {
+      const n = faces.findIndex((face) => face.bottom >= y)
+      const front = faces[n]
+      const lit = x < (front?.ridge ?? x)
+      let tone = (x < middle ? 0 : 2) + (lit ? 0 : 1)
+      // A lit lip along the foot of each block, and its shadow on the one behind.
+      if (front && front.bottom < bottom && front.bottom - y < 2) tone -= 1
+      const above = faces[n - 1]
+      if (above && above.bottom > edge + CRUST && y - above.bottom <= 5) tone += 1
+      const slot = y < edge + CRUST + 5 ? 'cragDeep' : (tones[Math.max(0, Math.min(3, tone))] as Slot)
       rock.push({ x, y, w: 1, slot })
     }
+  }
+
+  // Outlines the bottom, and the sides of any block that hangs past its neighbour.
+  for (const [x, bottom] of ends) {
+    // Past the island's ends there is no rock, only the side of the last column.
+    const open = (lowest.get(x) ?? 0) + CRUST
+    const beside = Math.min(ends.get(x - 1) ?? open, ends.get(x + 1) ?? open)
+    for (let y = Math.min(bottom, beside + 1); y <= bottom; y++) rock.push({ x, y, w: 1, slot: 'ink' })
   }
 
   const under = (across: number, gap: number) => {

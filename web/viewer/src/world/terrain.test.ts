@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellAt, GROUNDS, HIGHLAND_SIZE, highlandRuns, LEVELS } from './highland'
-import { CUT, cellRuns, organic, underside } from './terrain'
+import { CUT, cellRuns, crag, organic, underside } from './terrain'
 
 const cells = GROUNDS.flatMap((line, row) => [...line].map((_, col) => ({ col, row, cell: cellAt(col, row) })))
 
@@ -59,4 +59,23 @@ it('hangs rock below the outline and never over the ground', () => {
   expect(under.rock.map((run) => run.slot)).toContain('rock')
   // The front corner of an 8×8 map is its lowest ground.
   expect(under.rock.filter((run) => run.x === 100).every((run) => run.y >= 31)).toBe(true)
+})
+
+it('leaves no sky between the earth and the crag', () => {
+  const map = (col: number, row: number) =>
+    col >= 0 && row >= 0 && col < 64 && row < 64 ? { ground: 'grass' as const, level: 0 } : undefined
+  const under = crag(map, 64, 64, { x: 300, y: 0 }, 300)
+  const earth = new Map<number, number>()
+  for (let col = 0; col < 64; col++) {
+    for (let row = 0; row < 64; row++) {
+      for (const { x, y } of cellRuns(map, col, row, 300 + (col - row) * 4, (col + row) * 2, under)) {
+        earth.set(x, Math.max(y, earth.get(x) ?? y))
+      }
+    }
+  }
+  const rock = new Map<number, number>()
+  for (const { x, y } of under.rock) rock.set(x, Math.min(y, rock.get(x) ?? y))
+
+  expect([...earth].filter(([x, y]) => !((rock.get(x) ?? Infinity) <= y + 1))).toEqual([])
+  expect([...rock].filter(([x, y]) => y < (earth.get(x) ?? 0) - 16)).toEqual([])
 })
