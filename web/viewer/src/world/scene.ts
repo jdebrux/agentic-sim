@@ -1,17 +1,16 @@
 /** Bakes a generated world into images: terrain in chunks, everything upright as one sprite each. */
 
+import { type Effect, effectRuns } from '../art/acts'
 import { lookFor } from '../art/creature'
-import { CREATURE_BOX, creatureRuns, IDLE_FRAMES } from '../art/drawCreature'
-import { EMOTE_ICONS } from '../art/emotes'
+import { CREATURE_BOX, creatureRuns, type Face, IDLE_FRAMES } from '../art/drawCreature'
 import { CAP_HEIGHT, textRuns, textWidth } from '../art/font'
 import { LIGHTS, PARK_PROPS, PARK_TERRAIN, PLAZA_PROPS, PLAZA_TERRAIN, type Placement } from '../art/landmarks'
 import { ITEMS, LAMPS, lightPool, MARKET_ORIGIN, AGENTS as RESIDENTS, TERRAIN } from '../art/market'
 import { BUSH, TREE_MODEL } from '../art/marketModels'
 import { PALETTES, type Palette } from '../art/palette'
-import { colourOf, mapRuns, type Paint, type PixelMap, type Run } from '../art/pixels'
+import { colourOf, type Paint, type Run } from '../art/pixels'
 import { type Model, renderModel } from '../art/solid'
 import { BLOSSOM_TREE } from '../art/worldModels'
-import type { Emote } from './emotes'
 import {
   type Decoration,
   generateWorld,
@@ -85,15 +84,15 @@ export interface Scene {
   /** Creature positions and frames after `step` units of walking. */
   walkers: (step: number) => Sprite[]
   /** A creature standing on a world voxel. */
-  creature: (model: string, id: string, x: number, y: number, level: number, step: number) => Sprite
+  creature: (model: string, id: string, x: number, y: number, level: number, step: number, face?: Face) => Sprite
   /** A small sign hanging over a world voxel. */
   sign: (text: string, x: number, y: number, level: number) => Sprite
   /** A name on a plate, placed from the middle of its top edge. */
   nameplate: (name: string) => Picture
   /** A speech bubble, placed from the tip of its tail. Not cached: what is said has no end. */
   bubble: (lines: readonly string[]) => Picture
-  /** An icon to hang overhead, placed from the middle of its bottom edge. */
-  icon: (emote: Emote) => Picture
+  /** Something that flies around a creature, placed from its top-left corner. */
+  effect: (name: Effect) => Picture
   /** The way on foot between two voxels. */
   route: (from: Point, to: Point) => Point[] | undefined
   timings: { generate: number; bake: number }
@@ -264,25 +263,6 @@ function bubbleRuns(lines: readonly string[]) {
   return [...runs, ...sides.flat(), ink(0, top - 1, width), ink(0, end, width), ...tail]
 }
 
-/** Rows and columns of an icon's badge. */
-const BADGE = 11
-
-/** An icon centred on a round-cornered badge, so that it reads against anything. */
-function badgeRuns(icon: PixelMap): Run[] {
-  const across = (y: number, x: number, w: number, slot: Paint): Run => ({ x, y, w, slot })
-  const sides = Array.from({ length: BADGE - 2 }, (_, i) => [
-    across(i + 1, 0, BADGE, 'ink'),
-    across(i + 1, 1, BADGE - 2, 'cream'),
-  ])
-  const centred = (size: number) => Math.floor((BADGE - size) / 2)
-  return [
-    across(0, 1, BADGE - 2, 'ink'),
-    ...sides.flat(),
-    across(BADGE - 1, 1, BADGE - 2, 'ink'),
-    ...mapRuns(icon, centred(icon.rows[0]?.length ?? 0), centred(icon.rows.length)),
-  ]
-}
-
 /** Creatures and signs, baked on first use and then shared. */
 function figures(palette: Palette) {
   const cache = new Map<string, Picture>()
@@ -292,9 +272,11 @@ function figures(palette: Palette) {
     return picture
   }
 
-  const creature: Scene['creature'] = (model, id, x, y, level, step) => {
+  const creature: Scene['creature'] = (model, id, x, y, level, step, face) => {
     const frame = Math.floor(step / 3) % IDLE_FRAMES
-    const picture = baked(JSON.stringify([model, id, frame]), () => creatureRuns(lookFor(model, id), 0, 0, frame))
+    const picture = baked(JSON.stringify([model, id, frame, face]), () =>
+      creatureRuns(lookFor(model, id), 0, 0, frame, face),
+    )
     const foot = point(x, y, level)
     return {
       image: picture.image,
@@ -328,13 +310,9 @@ function figures(palette: Palette) {
     return { image: at.image, x: foot.x + at.x, y: foot.y - 27 + at.y, depth: 10_000 }
   }
 
-  const icon: Scene['icon'] = (emote) =>
-    hung(
-      baked(`icon ${emote}`, () => badgeRuns(EMOTE_ICONS[emote])),
-      'bottom',
-    )
+  const effect: Scene['effect'] = (name) => baked(`effect ${name}`, () => effectRuns(name))
 
-  return { creature, sign, nameplate, bubble, icon }
+  return { creature, sign, nameplate, bubble, effect }
 }
 
 /** Sample creatures walking the route there and back. */
@@ -469,7 +447,7 @@ export function buildScene(seed: number, mode: Mode, residents = true): Scene {
     put(picture, origin.x - MARKET_ORIGIN.x, origin.y - MARKET_ORIGIN.y, item.depth + (market.col + market.row) * 8)
   }
 
-  const { creature, sign, nameplate, bubble, icon } = figures(palette)
+  const { creature, sign, nameplate, bubble, effect } = figures(palette)
   const walk = walkers(world, creature)
   sprites.sort((a, b) => a.depth - b.depth)
   // Built on the first walk: a still world never needs it.
@@ -488,7 +466,7 @@ export function buildScene(seed: number, mode: Mode, residents = true): Scene {
     sign,
     nameplate,
     bubble,
-    icon,
+    effect,
     timings: { generate: generated - started, bake: performance.now() - generated },
   }
 }

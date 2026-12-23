@@ -1,11 +1,13 @@
 import { Texture } from 'pixi.js'
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { buying, coin, failing, type Part, type Pose, resting, STILL_FRAME, selling } from '../art/acts'
+import { CREATURE_BOX } from '../art/drawCreature'
 import { textWidth, useFont } from '../art/font'
 import { PALETTES } from '../art/palette'
 import { useStep } from '../art/useStep'
 import { PixelStage } from '../pixi/PixelStage'
+import { type Act, createActing, type Playing } from './acts'
 import type { Placed } from './agents'
-import type { Emote } from './emotes'
 import { LANDMARK_LEVEL, type Landmark } from './generate'
 import { buildScene, type Mode, type Picture, point, type Scene } from './scene'
 import { createSpeech, type Said, wrap } from './speech'
@@ -19,9 +21,17 @@ export const VIEW = { width: 640, height: 360 } as const
 const STRIDE = 40
 const NOBODY: readonly Placed[] = []
 const SILENCE: readonly Said[] = []
-const IDLE: ReadonlyMap<string, Emote> = new Map()
+const IDLE: ReadonlyMap<string, Act> = new Map()
+const POSES: Record<Playing['kind'], (t: number) => Pose> = {
+  rest: resting,
+  buy: buying,
+  sell: selling,
+  failed: failing,
+}
 /** Longer names are cut short, so that neighbours' plates stay apart. */
 const NAME_LENGTH = 12
+/** From the top of a creature's box down to where it stands. */
+const FOOT = 22
 const BUBBLE_WIDTH = 120
 const BUBBLE_LINES = 4
 /** Bubbles kept baked. Past this, the longest unused is freed. */
@@ -113,8 +123,8 @@ interface Props {
   agents?: readonly Placed[]
   /** What they are saying. Each message shows for a few seconds, and keeps its speaker there at first. */
   said?: readonly Said[]
-  /** Icons to show over agents, by ID. A speech bubble takes an icon's place. */
-  emotes?: ReadonlyMap<string, Emote>
+  /** What agents are doing, by ID. Each is acted out. */
+  acts?: ReadonlyMap<string, Act>
 }
 
 export function GeneratedWorld({
@@ -127,17 +137,16 @@ export function GeneratedWorld({
   demo = true,
   agents = NOBODY,
   said = SILENCE,
-  emotes = IDLE,
+  acts = IDLE,
 }: Props) {
   const { scene, draw, ground, standing, bubble } = useScene(seed, mode, demo)
   const lettered = useFont()
   const step = useStep(animate && demo, 50)
   const living = animate && agents.length > 0
   const now = useClock(living)
-  const walks = useMemo(
-    () => createWalks(scene.route, window.matchMedia('(prefers-reduced-motion: reduce)').matches),
-    [scene],
-  )
+  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const walks = useMemo(() => createWalks(scene.route, still), [scene, still])
+  const acting = useMemo(() => createActing(), [])
   const speech = useMemo(() => createSpeech(), [])
   // The camera is the middle of the view, so that zooming keeps it in place.
   const [moved, setMoved] = useState<{ x: number; y: number }>()
@@ -168,6 +177,15 @@ export function GeneratedWorld({
   // Zoomed all the way out, text would cover the island.
   const labelled = lettered && (scale === undefined || scale >= 2)
   const speaking = speech.hear(said, now)
+  const playing = acting(acts, now)
+  // Where each creature's box is, for what passes between two of them.
+  const boxes = new Map<string, { x: number; y: number }>()
+  const tosses: { from: string; to: string; t: number }[] = []
+  const effects: Label[] = []
+  const fly = (key: string, { effect, x, y }: Part, depth: number) => {
+    const picture = scene.effect(effect)
+    effects.push({ key, image: picture.image, x: x + picture.x, y: y + picture.y, depth })
+  }
   const names: Label[] = []
   const bubbles: Label[] = []
   const standingAgents = agents.flatMap(({ id, name, model, landmark, place, sign }, i) => {
@@ -181,9 +199,20 @@ export function GeneratedWorld({
     }
     const at = walks(id, to, now)
     const level = levelAt(scene.world, at)
-    // Offset each creature's idle so a crowd doesn't move as one.
-    const creature = scene.creature(model, id, at.x, at.y, level, idle + i * 7)
-    const drawn = [draw(`a${id}`, creature, creature.depth)]
+    let act = playing.get(id)
+    // A creature on its way somewhere doesn't sleep.
+    if (act?.kind === 'rest' && walks.walking(id, now)) act = undefined
+    const t = still ? STILL_FRAME : (act?.t ?? 0)
+    const pose = act && POSES[act.kind](t)
+    // Offset each creature's idle so a crowd doesn't move as one. An act sets its own, three steps to a frame.
+    const step = pose?.idle === undefined ? idle + i * 7 : pose.idle * 3
+    const creature = scene.creature(model, id, at.x, at.y, level, step, pose?.face)
+    const lifted = { ...creature, x: creature.x + (pose?.jolt ?? 0), y: creature.y - (pose?.lift ?? 0) }
+    const drawn = [draw(`a${id}`, lifted, creature.depth)]
+    const ground = point(at.x, at.y, level)
+    const box = { x: ground.x - CREATURE_BOX.width / 2, y: ground.y - FOOT }
+    boxes.set(id, box)
+    if (act?.partner) tosses.push({ from: id, to: act.partner, t })
     if (sign && lettered) {
       const board = scene.sign(sign, at.x, at.y, level)
       drawn.push(draw(`l${id}`, board, board.depth))
@@ -202,15 +231,20 @@ export function GeneratedWorld({
     names.push(hang(`n${id}`, scene.nameplate(label), -3, 10_001))
     const message = speech.of(id)
     // The newest is drawn on top. A location sign is already overhead.
-    const emote = emotes.get(id)
-    // A creature on its way somewhere doesn't look like it is resting.
-    if (emote && !message && !(emote === 'rest' && walks.walking(id, now))) {
-      // Stacked with the bubbles, below them in rank, so neither covers the other.
-      bubbles.push(hang(`e${id}`, scene.icon(emote), sign ? 39 : 24, 15_000))
+    // What is said takes the place of what flies about.
+    if (pose && !message) {
+      for (const [n, part] of pose.parts.entries()) {
+        fly(`e${id} ${n}`, { ...part, x: box.x + part.x, y: box.y - pose.lift + part.y }, 15_000)
+      }
     }
     if (message) bubbles.push(hang(`b${id}`, bubble(message.text), sign ? 39 : 24, 20_000 + speaking.indexOf(message)))
     return drawn
   })
+  for (const { from, to, t } of tosses) {
+    const [buyer, seller] = [boxes.get(from), boxes.get(to)]
+    if (!buyer || !seller || !labelled) continue
+    for (const part of coin(t, buyer, seller)) fly(`c${from}`, part, 16_000)
+  }
   // The newest bubble stays by its speaker, and older ones make way above it.
   const labels = [
     ...stacked(names, 'down'),
@@ -218,6 +252,7 @@ export function GeneratedWorld({
       bubbles.sort((a, b) => b.depth - a.depth),
       'up',
     ),
+    ...effects,
   ].map(({ key, depth, ...picture }) => draw(key, picture, depth))
 
   const { generate, bake } = scene.timings

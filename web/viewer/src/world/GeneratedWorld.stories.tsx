@@ -43,13 +43,18 @@ export const LongMessage = meta.story({
   },
 })
 
-const doing = ['trade', 'rest', 'failed'] as const
+const cast = ['buyer', 'seller', 'sleeper', 'clumsy']
 
-export const Emotes = meta.story({
+export const Acting = meta.story({
   args: {
     demo: false,
-    agents: doing.map((id, place) => ({ ...speaker, id, name: id, place })),
-    emotes: new Map(doing.map((id) => [id, id])),
+    agents: cast.map((id, place) => ({ ...speaker, id, name: id, place })),
+    acts: new Map([
+      ['buyer', { kind: 'buy', seq: 1, partner: 'seller' }],
+      ['seller', { kind: 'sell', seq: 1 }],
+      ['sleeper', { kind: 'rest', seq: 2 }],
+      ['clumsy', { kind: 'failed', seq: 3 }],
+    ]),
   },
 })
 

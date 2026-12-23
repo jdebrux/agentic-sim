@@ -42,7 +42,7 @@ export const Said = meta.story({
 })
 
 export const Activity = meta.story({
-  args: { emotes: new Map([['alice', 'rest']]) },
+  args: { acts: new Map([['alice', { kind: 'rest', seq: 1 }]]) },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('list', { name: 'Activity' })).toHaveTextContent('Alice is resting')
   },
