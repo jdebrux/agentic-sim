@@ -62,8 +62,8 @@ export const Acting = meta.story({
 const whole = { demo: false, view: { width: 1280, height: 860 } } as const
 
 export const RockColumns = meta.story({ args: whole })
-export const RockStones = meta.story({ args: { ...whole, rock: 'stones' } })
-export const RockStonesNight = meta.story({ args: { ...whole, rock: 'stones', mode: 'night' } })
+export const RockCrag = meta.story({ args: { ...whole, rock: 'crag' } })
+export const RockCragNight = meta.story({ args: { ...whole, rock: 'crag', mode: 'night' } })
 
 export const Renders = meta.story({
   args: { animate: false },

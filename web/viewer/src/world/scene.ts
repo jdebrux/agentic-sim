@@ -27,12 +27,12 @@ import {
   type Cell,
   CUT,
   cellRuns,
+  crag,
   type Ground,
   organic,
   type RockStyle,
   STAIRS,
   STEP,
-  stones,
   type Underside,
   underside,
 } from './terrain'
@@ -182,7 +182,7 @@ function terrainOf(world: World, rock: RockStyle) {
   }
   const map = organic(cellAt, TILES, world.seed, straight)
   const cells = WORLD_TILES * CUT
-  const under = (rock === 'stones' ? stones : underside)(map, cells, cells, { x: MIDDLE, y: HEADROOM }, MIDDLE)
+  const under = (rock === 'crag' ? crag : underside)(map, cells, cells, { x: MIDDLE, y: HEADROOM }, MIDDLE)
 
   const drawWith = (shape: Underside) => (col: number, row: number) => {
     const x = MIDDLE + (col - row) * (16 / CUT)
@@ -192,7 +192,6 @@ function terrainOf(world: World, rock: RockStyle) {
   // A tile redrawn to hide props MUST NOT hang rock over the ground in front of it.
   return {
     rock: under.rock,
-    pebbles: under.pebbles ?? [],
     ground: drawWith(under),
     occluder: drawWith({ middle: MIDDLE, rock: [], base: () => 0 }),
   }
@@ -379,8 +378,6 @@ export function buildScene(seed: number, mode: Mode, residents = true, rock: Roc
       if (runs.length > 0) ground.push(bakeRuns(runs, palette))
     }
   }
-
-  if (draw.pebbles.length > 0) ground.push(bakeRuns(draw.pebbles, palette))
 
   if (mode === 'night') {
     for (const { x, y, level } of lamps(world)) {

@@ -15,6 +15,11 @@ const DAY = {
   stoneDark: 0x80725f,
   rock: 0x7f7c8e, // the island's bare underside
   rockDark: 0x57546c,
+  // Warm rock that cools as it falls into shadow.
+  cragLit: 0xa08474,
+  crag: 0x80655c,
+  cragDark: 0x61494b,
+  cragDeep: 0x45343f,
   earthLit: 0xb5825a,
   earth: 0x8c5e43,
   earthDark: 0x62402f,
@@ -51,6 +56,10 @@ export const PALETTES: Readonly<Record<'day' | 'night', Palette>> = {
     stoneDark: 0x423f5e,
     rock: 0x403d5a,
     rockDark: 0x2b2942,
+    cragLit: 0x57475a,
+    crag: 0x44374c,
+    cragDark: 0x332a3f,
+    cragDeep: 0x251f32,
     earthLit: 0x5e4658,
     earth: 0x473446,
     earthDark: 0x312436,

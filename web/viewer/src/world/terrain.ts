@@ -55,11 +55,9 @@ export interface Underside {
   base: (x: number) => number
   /** True if the crust of earth is one even band. */
   even?: boolean
-  /** Stones drawn over the ground, where rock meets the crust. */
-  pebbles?: Run[]
 }
 
-export type RockStyle = 'columns' | 'stones'
+export type RockStyle = 'columns' | 'crag'
 
 /** The lowest point of the outline in each pixel column, ignoring height. */
 function lowestEdge(map: HeightMap, cols: number, rows: number, origin: { x: number; y: number }) {
@@ -138,31 +136,54 @@ export function underside(
   return { middle, rock, base: (x) => pixels.get(x)?.bottom ?? 0 }
 }
 
-/** How much of the island's width each tier of stones spans, top first. */
-const TIERS = [1, 0.76, 0.5, 0.24]
+/**
+ * Where the rock's outline turns: across the island from 0 to 1, and how far it
+ * hangs there. A few uneven points, so it reads as broken rock and not a cone.
+ */
+const OUTLINE: readonly (readonly [number, number])[] = [
+  [0, 0.04],
+  [0.09, 0.3],
+  [0.15, 0.22],
+  [0.24, 0.62],
+  [0.3, 0.5],
+  [0.41, 0.74],
+  [0.49, 1],
+  [0.55, 0.97],
+  [0.61, 0.66],
+  [0.7, 0.8],
+  [0.76, 0.46],
+  [0.85, 0.4],
+  [0.91, 0.18],
+  [1, 0.04],
+]
 
-/** A stone with a lit left face, a shaded right face and a pointed foot. */
-function stone(x0: number, width: number, top: (x: number) => number, foot: number): Run[] {
+function outlineAt(across: number): number {
+  const next = OUTLINE.findIndex(([at]) => at >= across)
+  const [x1, y1] = OUTLINE[Math.max(1, next)] as readonly [number, number]
+  const [x0, y0] = OUTLINE[Math.max(1, next) - 1] as readonly [number, number]
+  return y0 + (y1 - y0) * ((across - x0) / (x1 - x0))
+}
+
+/** A small rock adrift below the island: a lit face, a shaded face and a point. */
+function adrift(cx: number, top: number, width: number): Run[] {
   const runs: Run[] = []
-  const ridge = width / 2
-  for (let j = 0; j < width; j++) {
-    const x = x0 + j
-    const y = top(x)
-    const bottom = Math.round(foot - Math.abs(j - ridge) / 2)
-    if (bottom <= y) continue
-    for (let at = y; at < bottom; at++) {
-      runs.push({ x, y: at, w: 1, slot: j === 0 ? 'shade' : j < ridge ? 'rock' : 'rockDark' })
+  const half = width / 2
+  for (let j = -half; j < half; j++) {
+    const rim = Math.round((half - Math.abs(j)) / 2)
+    const bottom = top + Math.round((half - Math.abs(j)) * 1.3)
+    for (let y = top - rim; y <= bottom; y++) {
+      const slot = y === top - rim || y === bottom ? 'ink' : y < top + rim ? 'cragLit' : j < 0 ? 'crag' : 'cragDeep'
+      runs.push({ x: cx + j, y, w: 1, slot })
     }
-    runs.push({ x, y: bottom, w: 1, slot: 'ink' })
   }
   return runs
 }
 
 /**
- * The same rock as tiers of stones, small under the crust and larger below,
- * each tier narrower than the last so that the island comes to a point.
+ * The underside as one piece of rock: lit on the left, shaded on the right and
+ * darker towards its points, cut into wedges and ledges.
  */
-export function stones(
+export function crag(
   map: HeightMap,
   cols: number,
   rows: number,
@@ -172,54 +193,64 @@ export function stones(
   const lowest = lowestEdge(map, cols, rows, origin)
   const left = Math.min(...lowest.keys())
   const right = Math.max(...lowest.keys())
-  const half = (right - left) / 2
-  const centre = left + half
-  const edge = (x: number) => lowest.get(Math.max(left, Math.min(right, x))) ?? 0
-  /** Stones hang furthest in the middle, so the island comes to a point. */
-  const hang = (x: number) => 0.45 + Math.max(0, 1 - Math.abs(x - centre) / half) * 0.95
-  /** Where rock starts in a column: straight under the crust. */
-  const seam = (x: number) => edge(x) + CRUST + 1
+  const width = right - left
+  const deepest = width * 0.17
+
+  // Wedges of uneven width, each with its own ridge and ledges.
+  const wedges: { from: number; to: number; ridge: number; ledges: number[] }[] = []
+  for (let from = left - 40, i = 0; from < right + 40; i++) {
+    const to = from + 34 + Math.floor(random(61, i, 0) * 70)
+    const ridge = from + (to - from) * (0.35 + random(63, i, 0) * 0.3)
+    const ledges = [0.3 + random(65, i, 0) * 0.2, 0.62 + random(67, i, 0) * 0.2]
+    wedges.push({ from, to, ridge, ledges })
+    from = to
+  }
 
   const ends = new Map<number, number>()
   const rock: Run[] = []
-  const add = (runs: Run[]) => {
-    for (const run of runs) {
-      rock.push(run)
-      ends.set(run.x, Math.max(run.y, ends.get(run.x) ?? run.y))
+  const tones = ['cragLit', 'crag', 'cragDark', 'cragDeep'] as const
+  for (const [x, edge] of lowest) {
+    const seam = edge + CRUST + 1
+    const hang = outlineAt((x - left) / width)
+    // Short ragged steps keep the long slopes from looking ruled.
+    const bottom = Math.round(seam + 8 + hang * deepest + Math.floor(random(69, Math.floor(x / 7), 0) * 3) * 3)
+    ends.set(x, bottom)
+    for (let y = seam; y <= bottom; y++) {
+      const down = (y - seam) / deepest
+      // Wedges lean in towards the middle as they fall.
+      const leaning = x + (x - (left + width / 2)) * down * 0.45
+      const wedge = wedges.find((w) => leaning >= w.from && leaning < w.to) ?? (wedges[0] as (typeof wedges)[number])
+      const lit = leaning < wedge.ridge
+      // Each wedge darkens at its own depth, so no line rules across the rock.
+      const dim = 0.4 + random(71, Math.floor(wedge.from), 0) * 0.45
+      let tone = (x < middle ? 0 : 2) + (lit ? 0 : 1) + (down > dim ? 1 : 0)
+      // Ledges run along the isometric axes: a lit lip over its own shadow.
+      for (const [n, ledge] of wedge.ledges.entries()) {
+        const at = Math.round(
+          seam + ledge * deepest * (n === 0 ? 0.8 : 1) + ((lit ? 1 : -1) * (leaning - wedge.ridge)) / 2,
+        )
+        if (y >= at && y < at + 2) tone -= 1
+        else if (y >= at + 2 && y < at + 6) tone += 1
+      }
+      const slot = y === bottom ? 'ink' : y < seam + 4 ? 'cragDeep' : (tones[Math.max(0, Math.min(3, tone))] as Slot)
+      rock.push({ x, y, w: 1, slot })
     }
   }
 
-  // Deepest first: each tier stands in front of the one below it.
-  for (let tier = TIERS.length - 1; tier >= 0; tier--) {
-    const span = half * (TIERS[tier] as number)
-    for (let from = Math.round(centre - span), i = 0; from < centre + span; i++) {
-      const wide = 26 + tier * 12 + Math.floor(random(51, i, tier) * 4) * 9
-      const width = Math.min(wide, Math.round(centre + span) - from)
-      const middleOf = from + Math.floor(width / 2)
-      const drop = 16 + tier * 30 + random(53, i, tier) * (18 + tier * 8)
-      const foot = seam(middleOf) + Math.round(drop * hang(middleOf))
-      // Lower tiers start behind the one above, so no sky shows between them.
-      add(stone(from, width, (x) => seam(x) + Math.round(Math.max(0, tier - 1) * 30 * hang(x)), foot))
-      from += Math.max(1, width - 2)
-    }
+  const under = (across: number, gap: number) => {
+    const x = Math.round(left + width * across)
+    return { x, y: (ends.get(x) ?? 0) + gap }
+  }
+  for (const [across, gap, size] of [
+    [0.3, 36, 30],
+    [0.68, 28, 44],
+    [0.82, 52, 20],
+  ] as const) {
+    const at = under(across, gap)
+    rock.push(...adrift(at.x, at.y, size))
   }
 
-  // The crust casts onto the rock, so the ground reads as resting on it.
-  for (let x = left; x <= right; x++) {
-    if (!ends.has(x)) continue
-    for (let d = 0; d < 3; d++) rock.push({ x, y: seam(x) + d, w: 1, slot: 'shade' })
-  }
-
-  // A few small stones reach up into the earth and tie the two together.
-  const pebbles: Run[] = []
-  for (let from = left + 12, i = 0; from < right - 12; i++) {
-    const width = 12 + Math.floor(random(55, i, 0) * 3) * 4
-    const rise = 2 + Math.floor(random(57, i, 0) * 2)
-    pebbles.push(...stone(from, width, (x) => seam(x) - rise, seam(from + width / 2) + 4))
-    from += width + 36 + Math.floor(random(59, i, 0) * 60)
-  }
-
-  return { middle, rock, base: (x) => ends.get(x) ?? 0, even: true, pebbles }
+  return { middle, rock, base: (x) => ends.get(x) ?? 0, even: true }
 }
 
 /** One tile's worth of steps, climbing towards the back right. */

@@ -102,8 +102,8 @@ export function sheetRuns(mode: 'day' | 'night'): Run[] {
   // Palette swatches, in declaration order.
   const slots = Object.keys(PALETTES.day) as Slot[]
   slots.forEach((slot, i) => {
-    rect(16 + i * 16, 8, 14, 14, 'ink')
-    rect(17 + i * 16, 9, 12, 12, slot)
+    rect(16 + i * 14, 8, 13, 14, 'ink')
+    rect(17 + i * 14, 9, 11, 12, slot)
   })
 
   // One block per ground material.
