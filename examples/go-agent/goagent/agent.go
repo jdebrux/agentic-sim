@@ -71,6 +71,41 @@ func Wander(view world.WorldView) world.AgentAction {
 	return world.AgentAction{Type: world.ActionMove, Location: next, Reason: "wandering"}
 }
 
+// greetings each take the name of whoever is greeted.
+var greetings = []string{
+	"Hello, %s!",
+	"Lovely day, isn't it, %s?",
+	"Fancy a trade later, %s?",
+	"%s! I was just thinking about you.",
+}
+
+// Chatty is Wander that also greets company while resting.
+func Chatty(view world.WorldView) world.AgentAction {
+	action := Wander(view)
+	if action.Type != world.ActionRest {
+		return action
+	}
+
+	hash := fnv.New32a()
+	hash.Write([]byte(view.Self.ID))
+	turn := view.Tick + int64(hash.Sum32()%uint32(2*len(greetings)))
+	// Every other turn, so that resting still wins back the energy spent.
+	if turn%2 != 0 {
+		return action
+	}
+	for _, other := range view.OtherAgents {
+		if other.Location == view.Self.Location {
+			return world.AgentAction{
+				Type:     world.ActionGreet,
+				TargetID: other.ID,
+				Message:  fmt.Sprintf(greetings[turn/2%int64(len(greetings))], other.Name),
+				Reason:   "saying hello",
+			}
+		}
+	}
+	return action
+}
+
 // executor bridges A2A requests into a rule.
 type executor struct {
 	decide func(world.WorldView) world.AgentAction

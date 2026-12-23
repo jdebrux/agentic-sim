@@ -1,6 +1,7 @@
 // Command go-agent runs the deterministic rule-based A2A agent standalone,
 // so it can be pointed at a running simserver without any LLM or API key.
-// With WANDER=1 it tours the locations instead, which is better to watch.
+// With WANDER=1 it tours the locations instead, which is better to watch. With
+// CHATTY=1 it also greets whoever it meets on the way.
 package main
 
 import (
@@ -22,9 +23,12 @@ func main() {
 	card := goagent.NewAgentCard(baseURL)
 
 	mux := http.NewServeMux()
-	if os.Getenv("WANDER") == "1" {
+	switch {
+	case os.Getenv("CHATTY") == "1":
+		goagent.RegisterRule(mux, card, goagent.Chatty)
+	case os.Getenv("WANDER") == "1":
 		goagent.RegisterRule(mux, card, goagent.Wander)
-	} else {
+	default:
 		goagent.Register(mux, card)
 	}
 
