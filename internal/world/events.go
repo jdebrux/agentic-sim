@@ -16,4 +16,6 @@ type Event struct {
 	ActorID   string         `json:"actor_id"`
 	TargetID  string         `json:"target_id,omitempty"`
 	Payload   map[string]any `json:"payload,omitempty"`
+	// Witnesses are the agents who may see the event. Observers see all events.
+	Witnesses []string `json:"-"`
 }

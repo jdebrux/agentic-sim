@@ -42,7 +42,7 @@ curl -X POST localhost:8080/simulate -d '{
     {"id": "alice", "name": "Alice", "location": "loc_default",
      "traits": {"friendliness": 7, "curiosity": 3},
      "goals": ["explore", "trade"], "energy": 100, "credits": 10,
-     "agent_card_url": "http://adk-agent:9001"},
+     "agent_card_url": "http://adk-agent:9001", "model": "gemini/gemini-pro"},
     {"id": "bob", "name": "Bob", "location": "loc_default",
      "traits": {"friendliness": 4, "curiosity": 8},
      "goals": ["gather_info"], "energy": 100, "credits": 5,
@@ -72,6 +72,7 @@ Useful for exercising the API/engine on its own, but a run with no reachable age
 |---|---|---|
 | `/health` | GET | `{"status", "uptime_seconds", "active_run_count"}` |
 | `/.well-known/agent-card.json` | GET | simserver's own A2A Agent Card |
+| `/simulate` | GET | Every run held: `{"runs": [{"id", "status", "ticks", "events"}]}` |
 | `/simulate` | POST | Start a run; returns `{"id", "status"}` immediately (the run continues after the response) |
 | `/simulate/{id}` | GET | Run status: `{"id", "status", "ticks", "events", "error"}` |
 | `/simulate/{id}` | DELETE | Stop (if active) and forget a run — `204`/`404` |
@@ -110,6 +111,8 @@ Useful for exercising the API/engine on its own, but a run with no reachable age
 
 An agent only actually participates (gets asked to decide each tick) if `agent_card_url` points at a reachable A2A server. Agents without one are seeded into the world but never act.
 
+An agent may also declare a `model` (for example `anthropic/claude`). The viewer uses it to pick how the agent looks; nothing verifies it.
+
 Each tick, every agent's `Decide` call runs concurrently and is bounded by `decision_timeout_ms` (default: the tick duration itself, so no agent can outlast its own tick). An agent that errors or blows past its timeout degrades to `idle` for that tick — it never stalls the others or the run as a whole.
 
 ### World rules
@@ -141,6 +144,11 @@ Any process that can serve an A2A Agent Card and respond to `SendMessage` qualif
   "at_market": false
 }
 ```
+
+`recent_events` holds what the agent witnessed in the last tick: what happened
+where it was, plus anything aimed at it. A move is seen at both ends, and a
+failed action only by the agent that tried it. Moves apply after everything
+else, so agents who decide while together can still reach each other.
 
 ...and must reply with exactly one JSON object describing an action:
 

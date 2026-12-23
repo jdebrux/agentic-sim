@@ -59,6 +59,8 @@ Respond with EXACTLY ONE JSON object describing your action, and nothing else
   {"action": "idle", "reason": "..."}
 
 Rules enforced by the simulation:
+  - recent_events holds what you witnessed last turn: what happened where you
+    were, plus anything aimed at you. You will not be told it again.
   - move costs 5 energy; speak/greet/idle cost 1 energy; trade costs 3 energy;
     rest restores 10 energy. Energy is clamped to [0, 100].
   - trade requires both you and target_id to be co-located in "loc_market".

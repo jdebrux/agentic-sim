@@ -1,6 +1,7 @@
 import './setup'
-import { Application } from '@pixi/react'
+import { Application, useApplication } from '@pixi/react'
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { register } from './drawing'
 import { integerScale } from './integerScale'
 import { useDevicePixelRatio } from './useDevicePixelRatio'
 import './PixelStage.css'
@@ -16,6 +17,25 @@ export interface PixelStageProps {
   /** Accessible description of what the canvas shows. */
   label: string
   children?: ReactNode
+}
+
+function Registered() {
+  const { app, isInitialised } = useApplication()
+  useLayoutEffect(() => {
+    if (!isInitialised) return
+    // Pixi can destroy an app before this effect is cleaned up. It has no ticker then.
+    return register({ start: () => app.ticker && app.start(), stop: () => app.ticker && app.stop() })
+  }, [app, isInitialised])
+  return null
+}
+
+/** `Application` reads its size once, so later changes MUST resize the renderer. */
+function BufferSize({ width, height }: { width: number; height: number }) {
+  const { app, isInitialised } = useApplication()
+  useLayoutEffect(() => {
+    if (isInitialised) app.renderer.resize(width, height)
+  }, [app, isInitialised, width, height])
+  return null
 }
 
 /**
@@ -87,6 +107,8 @@ export function PixelStage({
           preference="webgl"
           onInit={() => setReady(true)}
         >
+          <Registered />
+          <BufferSize width={logicalWidth} height={logicalHeight} />
           {children}
         </Application>
       )}

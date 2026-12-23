@@ -1,6 +1,9 @@
 package world
 
+import "slices"
+
 // WorldView is a read-only snapshot of the world for a specific agent.
+// RecentEvents holds what the agent witnessed in the last tick.
 // It is shaped to be easily serialized for ADK context building.
 type WorldView struct {
 	WorldID      string       `json:"world_id"`
@@ -13,7 +16,7 @@ type WorldView struct {
 }
 
 // NewWorldView builds a read-only view for the given agent.
-func NewWorldView(w *World, agentID string, recentEventLimit int) WorldView {
+func NewWorldView(w *World, agentID string) WorldView {
 	self := AgentState{}
 	others := make([]AgentState, 0, len(w.Agents))
 
@@ -30,13 +33,17 @@ func NewWorldView(w *World, agentID string, recentEventLimit int) WorldView {
 		locations = append(locations, loc)
 	}
 
-	events := w.Events
-	if recentEventLimit > 0 && len(events) > recentEventLimit {
-		events = events[len(events)-recentEventLimit:]
+	// Events are in tick order, so the last tick's are at the end.
+	first := len(w.Events)
+	for first > 0 && w.Events[first-1].Tick >= w.Timestep-1 {
+		first--
 	}
-
-	eventsCopy := make([]Event, len(events))
-	copy(eventsCopy, events)
+	witnessed := []Event{}
+	for _, event := range w.Events[first:] {
+		if slices.Contains(event.Witnesses, agentID) {
+			witnessed = append(witnessed, event)
+		}
+	}
 
 	return WorldView{
 		WorldID:      w.ID,
@@ -44,7 +51,7 @@ func NewWorldView(w *World, agentID string, recentEventLimit int) WorldView {
 		Self:         self,
 		OtherAgents:  others,
 		Locations:    locations,
-		RecentEvents: eventsCopy,
+		RecentEvents: witnessed,
 		AtMarket:     self.Location == "loc_market",
 	}
 }

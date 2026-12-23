@@ -9,7 +9,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"net/http"
+	"slices"
 
 	"github.com/a2aproject/a2a-go/a2a"
 	"github.com/a2aproject/a2a-go/a2asrv"
@@ -46,15 +48,78 @@ func Decide(view world.WorldView) world.AgentAction {
 	}
 }
 
-// executor bridges A2A requests into Decide.
-type executor struct{}
+// stay is how many ticks a wandering agent rests in one place, plus the move.
+const stay = 3
+
+// Wander tours the run's locations, so that an observer has something to watch.
+// Agents set off on different ticks, chosen from their IDs.
+func Wander(view world.WorldView) world.AgentAction {
+	ids := make([]string, 0, len(view.Locations))
+	for _, location := range view.Locations {
+		ids = append(ids, location.ID)
+	}
+	slices.Sort(ids)
+
+	hash := fnv.New32a()
+	hash.Write([]byte(view.Self.ID))
+	turn := view.Tick + int64(hash.Sum32()%stay)
+	if turn%stay != 0 || len(ids) < 2 {
+		return world.AgentAction{Type: world.ActionRest, Reason: "taking in the view"}
+	}
+
+	next := ids[(slices.Index(ids, view.Self.Location)+1)%len(ids)]
+	return world.AgentAction{Type: world.ActionMove, Location: next, Reason: "wandering"}
+}
+
+// greetings each take the name of whoever is greeted.
+var greetings = []string{
+	"Hello, %s!",
+	"Lovely day, isn't it, %s?",
+	"Fancy a trade later, %s?",
+	"%s! I was just thinking about you.",
+}
+
+// Chatty is Wander that also greets company while resting.
+func Chatty(view world.WorldView) world.AgentAction {
+	action := Wander(view)
+	if action.Type != world.ActionRest {
+		return action
+	}
+
+	hash := fnv.New32a()
+	hash.Write([]byte(view.Self.ID))
+	turn := view.Tick + int64(hash.Sum32()%uint32(2*len(greetings)))
+	// Every other turn, so that resting still wins back the energy spent.
+	if turn%2 != 0 {
+		return action
+	}
+	for _, other := range view.OtherAgents {
+		if other.Location == view.Self.Location {
+			return world.AgentAction{
+				Type:     world.ActionGreet,
+				TargetID: other.ID,
+				Message:  fmt.Sprintf(greetings[turn/2%int64(len(greetings))], other.Name),
+				Reason:   "saying hello",
+			}
+		}
+	}
+	return action
+}
+
+// executor bridges A2A requests into a rule.
+type executor struct {
+	decide func(world.WorldView) world.AgentAction
+}
 
 var _ a2asrv.AgentExecutor = (*executor)(nil)
 
-func (*executor) Execute(ctx context.Context, reqCtx *a2asrv.RequestContext, q eventqueue.Queue) error {
-	action, err := decideFromMessage(reqCtx.Message)
+func (e *executor) Execute(ctx context.Context, reqCtx *a2asrv.RequestContext, q eventqueue.Queue) error {
+	view, err := viewFromMessage(reqCtx.Message)
+	var action world.AgentAction
 	if err != nil {
 		action = world.AgentAction{Type: world.ActionIdle, Reason: err.Error()}
+	} else {
+		action = e.decide(view)
 	}
 
 	actionJSON, err := json.Marshal(action)
@@ -69,9 +134,9 @@ func (*executor) Cancel(ctx context.Context, reqCtx *a2asrv.RequestContext, q ev
 	return nil
 }
 
-func decideFromMessage(msg *a2a.Message) (world.AgentAction, error) {
+func viewFromMessage(msg *a2a.Message) (world.WorldView, error) {
 	if msg == nil {
-		return world.AgentAction{}, fmt.Errorf("no message in request")
+		return world.WorldView{}, fmt.Errorf("no message in request")
 	}
 
 	var text string
@@ -82,15 +147,15 @@ func decideFromMessage(msg *a2a.Message) (world.AgentAction, error) {
 		}
 	}
 	if text == "" {
-		return world.AgentAction{}, fmt.Errorf("no text part in request message")
+		return world.WorldView{}, fmt.Errorf("no text part in request message")
 	}
 
 	var view world.WorldView
 	if err := json.Unmarshal([]byte(text), &view); err != nil {
-		return world.AgentAction{}, fmt.Errorf("unmarshal world view: %w", err)
+		return world.WorldView{}, fmt.Errorf("unmarshal world view: %w", err)
 	}
 
-	return Decide(view), nil
+	return view, nil
 }
 
 // NewAgentCard builds the A2A Agent Card for this agent, advertised at
@@ -121,7 +186,12 @@ func NewAgentCard(baseURL string) *a2a.AgentCard {
 // before the card's URL is known — see examples/go-agent/main.go and the
 // e2e test in internal/api/e2e_test.go.
 func Register(mux *http.ServeMux, card *a2a.AgentCard) {
-	handler := a2asrv.NewHandler(&executor{})
+	RegisterRule(mux, card, Decide)
+}
+
+// RegisterRule is Register for an agent that follows another rule, such as Wander.
+func RegisterRule(mux *http.ServeMux, card *a2a.AgentCard, rule func(world.WorldView) world.AgentAction) {
+	handler := a2asrv.NewHandler(&executor{decide: rule})
 	mux.Handle("/invoke", a2asrv.NewJSONRPCHandler(handler))
 	mux.Handle(a2asrv.WellKnownAgentCardPath, a2asrv.NewStaticAgentCardHandler(card))
 }

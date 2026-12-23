@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -33,6 +34,9 @@ type AgentRegistration struct {
 	Energy       int          `json:"energy"`
 	Credits      int          `json:"credits"`
 	AgentCardURL string       `json:"agent_card_url,omitempty"`
+	// Model is what the caller says is behind the agent. It is only reported to
+	// observers: nothing checks it, and agents never see it.
+	Model string `json:"model,omitempty"`
 }
 
 // Engine manages the simulation lifecycle.
@@ -191,9 +195,7 @@ func (e *Engine) Run(ctx context.Context, duration time.Duration) {
 
 			actions := e.decideActions(ctx)
 
-			for _, action := range actions {
-				e.handleAction(ctx, action)
-			}
+			e.applyActions(ctx, actions)
 			e.World.Advance(ctx)
 			e.Metrics.Ticks++
 			telemetry.RecordTick(ctx)
@@ -249,7 +251,7 @@ func (e *Engine) decideActions(ctx context.Context) []world.AgentAction {
 // degrading to idle if it errors or times out so one bad agent never stalls
 // the tick loop.
 func (e *Engine) decideOne(ctx context.Context, client AgentClient) world.AgentAction {
-	view := world.NewWorldView(e.World, client.GetID(), 10)
+	view := world.NewWorldView(e.World, client.GetID())
 
 	decideCtx, cancel := context.WithTimeout(ctx, e.decisionTimeout())
 	defer cancel()
@@ -279,8 +281,53 @@ func (e *Engine) decisionTimeout() time.Duration {
 	return tickOrDefault(e.DecisionTimeout, e.Tick)
 }
 
-// handleAction applies an agent action to the world and records an event.
-func (e *Engine) handleAction(ctx context.Context, action world.AgentAction) {
+// applyActions applies a tick's actions, moves last: agents who were together
+// when they decided can still reach each other. Otherwise client order holds.
+func (e *Engine) applyActions(ctx context.Context, actions []world.AgentAction) {
+	start := e.locations()
+	moving := func(a world.AgentAction) int {
+		if a.Type == world.ActionMove {
+			return 1
+		}
+		return 0
+	}
+	ordered := slices.Clone(actions)
+	slices.SortStableFunc(ordered, func(a, b world.AgentAction) int { return moving(a) - moving(b) })
+	for _, action := range ordered {
+		e.handleAction(ctx, action, start)
+	}
+}
+
+// locations returns where each agent is now.
+func (e *Engine) locations() map[string]string {
+	at := make(map[string]string, len(e.World.Agents))
+	for id, agent := range e.World.Agents {
+		at[id] = agent.Location
+	}
+	return at
+}
+
+// witnesses returns who may see an action: its actor alone if it failed.
+// Otherwise also whoever was where it happened when the tick began, which for
+// a move is both ends, and whoever it was aimed at.
+func witnesses(action world.AgentAction, at map[string]string, failed bool) []string {
+	seen := []string{action.ActorID}
+	if failed {
+		return seen
+	}
+	for id, location := range at {
+		here := location == at[action.ActorID] ||
+			(action.Type == world.ActionMove && location == action.Location)
+		if id != action.ActorID && (here || id == action.TargetID) {
+			seen = append(seen, id)
+		}
+	}
+	return seen
+}
+
+// handleAction applies an agent action to the world and records an event. start
+// is where every agent was when the tick began.
+func (e *Engine) handleAction(ctx context.Context, action world.AgentAction, start map[string]string) {
 	tracer := otel.Tracer("simulation.engine")
 	ctx, span := tracer.Start(ctx, "world.apply_action")
 	defer span.End()
@@ -387,6 +434,8 @@ func (e *Engine) handleAction(ctx context.Context, action world.AgentAction) {
 			"reason", action.Reason,
 		)
 	}
+
+	event.Witnesses = witnesses(action, start, err != nil)
 
 	e.World.AddEvent(event)
 	e.Metrics.Events++

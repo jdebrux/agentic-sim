@@ -25,6 +25,8 @@ export interface AgentProfile extends Omit<AgentState, 'mood'> {
   goals: string[]
   /** False if simserver couldn't reach the agent: it is present but never acts. */
   connected: boolean
+  /** As declared by whoever started the run; empty if not. */
+  model: string
 }
 
 export interface RunInfo {

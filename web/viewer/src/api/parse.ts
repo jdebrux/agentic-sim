@@ -26,6 +26,7 @@ function agentProfile(v: Json): AgentProfile {
     traits: { friendliness: num(traits['friendliness']), curiosity: num(traits['curiosity']) },
     goals: Array.isArray(v['goals']) ? v['goals'].filter((g) => typeof g === 'string') : [],
     connected: v['connected'] === true,
+    model: str(v['model']),
   }
 }
 
