@@ -23,6 +23,7 @@ deep shadows shared by every area. At most 32 colours per mood.
 ## Light
 
 - Light comes from the upper left: left faces are lighter than right faces.
+- The viewer shows day or night, or follows the device's colour scheme.
 - Night swaps the palette. Nothing is tinted or overlaid.
 - `glow` turns warm at night for windows and lanterns. Light pools are dithered
   in palette colours.

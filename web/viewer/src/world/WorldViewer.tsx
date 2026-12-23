@@ -12,12 +12,15 @@ import { RunPicker } from './RunPicker'
 import { RunStatus } from './RunStatus'
 import { saidLately } from './speech'
 import { useRuns } from './useRuns'
+import { type Sky, useSky } from './useSky'
 import { clampZoom, MAX_ZOOM, MIN_ZOOM, startingZoom, viewAt } from './zoom'
 
 /** Wheel travel for one zoom step. Trackpads send many small movements. */
 const WHEEL_STEP = 100
 /** Narrower than this, the panel starts closed so the island has room. */
 const ROOMY = 800
+
+const SKY_NAMES: Record<Sky, string> = { auto: 'Auto', day: 'Day', night: 'Night' }
 
 const BUTTON = { width: 32, height: 32, border: 0, background: '#14121c', color: '#f6e7c8', font: 'inherit' } as const
 
@@ -29,10 +32,13 @@ interface Props {
   connect?: Connect | undefined
   /** Lists the server's runs. Stories and tests replace it. */
   listRuns?: ListRuns | undefined
+  /** The sky to start with. Without one, the last choice is used. */
+  sky?: Sky | undefined
 }
 
 /** The island filling its parent, with drag to pan and whole-number zoom. */
-export function WorldViewer({ seed, run: first, connect, listRuns }: Props) {
+export function WorldViewer({ seed, run: first, connect, listRuns, sky: firstSky }: Props) {
+  const { sky, mode, next: nextSky } = useSky(firstSky)
   const [run, setRun] = useState(first)
   const runs = useRuns(listRuns)
   const [open, setOpen] = useState(() => window.innerWidth >= ROOMY)
@@ -116,7 +122,7 @@ export function WorldViewer({ seed, run: first, connect, listRuns }: Props) {
             // Another run's creatures MUST NOT inherit this one's walks and bubbles.
             key={run ?? ''}
             seed={seed}
-            mode="day"
+            mode={mode}
             animate
             demo={false}
             agents={agents}
@@ -148,6 +154,13 @@ export function WorldViewer({ seed, run: first, connect, listRuns }: Props) {
           </button>
         )}
         <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4 }}>
+          <button
+            type="button"
+            style={{ ...BUTTON, width: 'auto', padding: '0 8px', marginRight: 4 }}
+            onClick={nextSky}
+          >
+            Sky: {SKY_NAMES[sky]}
+          </button>
           <button
             type="button"
             aria-label="Zoom out"

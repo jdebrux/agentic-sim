@@ -87,8 +87,14 @@ function useScene(seed: number, mode: Mode, residents: boolean) {
 
   useEffect(
     () => () => {
-      for (const texture of baked.textures.values()) texture.destroy(true)
+      const old = [...baked.textures.values()]
       baked.textures.clear()
+      // Pixi swaps its sprites after React has run this. Textures MUST outlive that.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          for (const texture of old) texture.destroy(true)
+        }),
+      )
     },
     [baked],
   )
@@ -151,7 +157,9 @@ export function GeneratedWorld({
   const living = animate && agents.length > 0
   const now = useClock(living)
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  const walks = useMemo(() => createWalks(scene.route, still), [scene, still])
+  // Day and night share their routes. A change of sky MUST NOT restart walks.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the seed decides the routes
+  const walks = useMemo(() => createWalks(scene.route, still), [seed, still])
   const acting = useMemo(() => createActing(), [])
   const speech = useMemo(() => createSpeech(), [])
   // The camera is the middle of the view, so that zooming keeps it in place.

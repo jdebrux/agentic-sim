@@ -7,7 +7,7 @@ import { WorldViewer } from './WorldViewer'
 const meta = preview.meta({
   component: WorldViewer,
   // No story may ask a real server for its runs.
-  args: { seed: 1, listRuns: async () => [] },
+  args: { seed: 1, sky: 'day', listRuns: async () => [] },
   decorators: [
     (Story) => (
       <div style={{ height: '100vh' }}>
@@ -33,6 +33,18 @@ export const Zooms = meta.story({
     await waitFor(() => expect(scale()).toBe(before.scale + 1))
     // Closer in, the same space holds fewer art pixels.
     await waitFor(() => expect(buffer()).toBeLessThan(before.buffer))
+  },
+})
+
+export const Night = meta.story({ args: { sky: 'night' } })
+
+export const ChangesSky = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Sky: Day' }))
+    const stage = await canvas.findByRole('img', { name: 'Generated world, seed 1, night' })
+    await waitFor(() => expect(stage).toHaveAttribute('data-ready'))
+    await expect(canvas.getByRole('button', { name: 'Sky: Night' })).toBeVisible()
+    window.localStorage.removeItem('agentic-sim.sky')
   },
 })
 
