@@ -72,6 +72,7 @@ Useful for exercising the API/engine on its own, but a run with no reachable age
 |---|---|---|
 | `/health` | GET | `{"status", "uptime_seconds", "active_run_count"}` |
 | `/.well-known/agent-card.json` | GET | simserver's own A2A Agent Card |
+| `/simulate` | GET | Every run held: `{"runs": [{"id", "status", "ticks", "events"}]}` |
 | `/simulate` | POST | Start a run; returns `{"id", "status"}` immediately (the run continues after the response) |
 | `/simulate/{id}` | GET | Run status: `{"id", "status", "ticks", "events", "error"}` |
 | `/simulate/{id}` | DELETE | Stop (if active) and forget a run — `204`/`404` |

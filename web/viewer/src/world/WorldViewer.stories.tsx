@@ -6,7 +6,8 @@ import { WorldViewer } from './WorldViewer'
 
 const meta = preview.meta({
   component: WorldViewer,
-  args: { seed: 1 },
+  // No story may ask a real server for its runs.
+  args: { seed: 1, listRuns: async () => [] },
   decorators: [
     (Story) => (
       <div style={{ height: '100vh' }}>

@@ -1,13 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
+import type { ListRuns } from '../api/runs'
 import { createRunStore } from '../api/store'
 import { type Connect, watchRun } from '../api/watchRun'
 import { useDevicePixelRatio } from '../pixi/useDevicePixelRatio'
 import { actsOf } from './acts'
 import { placeAgents } from './agents'
 import { GeneratedWorld } from './GeneratedWorld'
+import { RunPicker } from './RunPicker'
 import { RunStatus } from './RunStatus'
 import { saidLately } from './speech'
+import { useRuns } from './useRuns'
 import { clampZoom, MAX_ZOOM, MIN_ZOOM, startingZoom, viewAt } from './zoom'
 
 /** Wheel travel for one zoom step. Trackpads send many small movements. */
@@ -17,14 +20,26 @@ const BUTTON = { width: 32, height: 32, border: 0, background: '#14121c', color:
 
 interface Props {
   seed: number
-  /** ID of the run to watch. Without one the island is empty. */
+  /** ID of the run to watch at first. Without one the island is empty. */
   run?: string | undefined
   /** Opens the event stream. Stories and tests replace it. */
   connect?: Connect | undefined
+  /** Lists the server's runs. Stories and tests replace it. */
+  listRuns?: ListRuns | undefined
 }
 
 /** The island filling its parent, with drag to pan and whole-number zoom. */
-export function WorldViewer({ seed, run, connect }: Props) {
+export function WorldViewer({ seed, run: first, connect, listRuns }: Props) {
+  const [run, setRun] = useState(first)
+  const runs = useRuns(listRuns)
+  // The address keeps naming the run, so that a reload or a shared link opens it.
+  const choose = (id: string | undefined) => {
+    setRun(id)
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set('run', id)
+    else url.searchParams.delete('run')
+    window.history.replaceState(null, '', url)
+  }
   const store = useMemo(() => createRunStore(), [])
   const log = useStore(store, (state) => state.log)
   const connection = useStore(store, (state) => state.connection)
@@ -86,6 +101,8 @@ export function WorldViewer({ seed, run, connect }: Props) {
     <div ref={frame} style={{ height: '100%', overflow: 'hidden', position: 'relative' }}>
       {size && (
         <GeneratedWorld
+          // Another run's creatures MUST NOT inherit this one's walks and bubbles.
+          key={run ?? ''}
           seed={seed}
           mode="day"
           animate
@@ -100,6 +117,7 @@ export function WorldViewer({ seed, run, connect }: Props) {
       {run && (
         <RunStatus connection={connection} tick={log.snapshots.at(-1)?.tick} agents={agents} said={said} acts={acts} />
       )}
+      <RunPicker runs={runs} selected={run} onChoose={choose} />
       <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4 }}>
         <button
           type="button"
