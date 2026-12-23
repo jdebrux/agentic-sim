@@ -96,9 +96,12 @@ export const Chatting = meta.story({
 export const Inspecting = meta.story({
   args: { run: 'recorded', connect: replay(recording) },
   play: async ({ canvas, userEvent }) => {
-    // Narrow windows start with the panel closed.
-    const toggle = await canvas.findByRole('button', { name: 'Activity' })
-    if (toggle.getAttribute('aria-expanded') !== 'true') await userEvent.click(toggle)
+    // Narrow windows start with the panel collapsed.
+    const tab = canvas.queryByRole('button', { name: '« Activity' })
+    if (tab) await userEvent.click(tab)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Collapse activity' }))
+    await expect(canvas.queryByRole('complementary')).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: '« Activity' }))
 
     await userEvent.click(await canvas.findByRole('button', { name: 'A' }))
 

@@ -30,9 +30,10 @@ interface Props {
   /** The agent being looked at, by ID. Without one, everyone is shown. */
   selected: string | undefined
   onSelect: (id: string | undefined) => void
+  onCollapse: () => void
 }
 
-export function ActivityPanel({ log, selected, onSelect }: Props) {
+export function ActivityPanel({ log, selected, onSelect, onCollapse }: Props) {
   const names = namesOf(log)
   const profile = log.info?.agents.find((agent) => agent.id === selected)
   const state = log.snapshots.at(-1)?.agents.find((agent) => agent.id === selected) ?? profile
@@ -53,6 +54,12 @@ export function ActivityPanel({ log, selected, onSelect }: Props) {
 
   return (
     <aside style={PANEL} aria-label="Activity">
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 8px 0' }}>
+        <strong>Activity</strong>
+        <button type="button" style={chip(false)} aria-label="Collapse activity" onClick={onCollapse}>
+          »
+        </button>
+      </header>
       <fieldset style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: 0, padding: 8, border: 0 }}>
         <legend style={{ position: 'absolute', clipPath: 'inset(50%)' }}>Show</legend>
         <button type="button" style={chip(!profile)} aria-pressed={!profile} onClick={() => onSelect(undefined)}>

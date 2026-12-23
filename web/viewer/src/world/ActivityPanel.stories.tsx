@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { expect } from 'storybook/test'
+import { expect, fn } from 'storybook/test'
 import preview from '../../.storybook/preview'
 import { parseEvent } from '../api/parse'
 import { applyEvents, emptyRunLog } from '../api/runLog'
@@ -42,7 +42,7 @@ const log = applyEvents(
 
 const meta = preview.meta({
   component: ActivityPanel,
-  args: { log, selected: undefined, onSelect: () => {} },
+  args: { log, selected: undefined, onSelect: () => {}, onCollapse: fn() },
   render: (args) => {
     const [selected, setSelected] = useState(args.selected)
     return (
@@ -63,6 +63,14 @@ export const Everyone = meta.story({
     await expect(canvas.getByRole('button', { name: 'Bo' })).toHaveAttribute('aria-pressed', 'true')
     await expect(canvas.getByText('Why: I have credits to spare.')).toBeVisible()
     await expect(canvas.getAllByRole('listitem')).toHaveLength(2)
+  },
+})
+
+export const Collapsing = meta.story({
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Collapse activity' }))
+
+    await expect(args.onCollapse).toHaveBeenCalled()
   },
 })
 

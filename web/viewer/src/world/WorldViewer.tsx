@@ -138,17 +138,16 @@ export function WorldViewer({ seed, run: first, connect, listRuns }: Props) {
           />
         )}
         <RunPicker runs={runs} selected={run} onChoose={choose} />
+        {run && !open && (
+          <button
+            type="button"
+            style={{ ...BUTTON, position: 'absolute', right: 0, top: 8, width: 'auto', padding: '0 8px' }}
+            onClick={() => setOpen(true)}
+          >
+            « Activity
+          </button>
+        )}
         <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4 }}>
-          {run && (
-            <button
-              type="button"
-              style={{ ...BUTTON, width: 'auto', padding: '0 8px' }}
-              aria-expanded={open}
-              onClick={() => setOpen(!open)}
-            >
-              Activity
-            </button>
-          )}
           <button
             type="button"
             aria-label="Zoom out"
@@ -169,7 +168,9 @@ export function WorldViewer({ seed, run: first, connect, listRuns }: Props) {
           </button>
         </div>
       </div>
-      {run && open && <ActivityPanel log={log} selected={selected} onSelect={setSelected} />}
+      {run && open && (
+        <ActivityPanel log={log} selected={selected} onSelect={setSelected} onCollapse={() => setOpen(false)} />
+      )}
     </div>
   )
 }
