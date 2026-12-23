@@ -77,6 +77,7 @@ type simulateRequest struct {
 	DurationMs        int64                `json:"duration_ms"`
 	TickMs            int64                `json:"tick_ms"`
 	DecisionTimeoutMs int64                `json:"decision_timeout_ms,omitempty"`
+	MemoryEvents      *int                 `json:"memory_events,omitempty"`
 	Agents            []agentDefinition    `json:"agents,omitempty"`
 	Locations         []locationDefinition `json:"locations,omitempty"`
 }
@@ -153,13 +154,18 @@ func (h *Handler) simulateStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "tick_ms must be less than duration_ms", http.StatusBadRequest)
 		return
 	}
+	if req.MemoryEvents != nil && *req.MemoryEvents < 0 {
+		http.Error(w, "memory_events must be >= 0", http.StatusBadRequest)
+		return
+	}
 	if req.DecisionTimeoutMs < 0 {
 		http.Error(w, "decision_timeout_ms must be >= 0", http.StatusBadRequest)
 		return
 	}
 
 	cfg := simulation.EngineConfig{
-		Tick: h.DefaultTick,
+		Tick:         h.DefaultTick,
+		MemoryEvents: req.MemoryEvents,
 	}
 	if req.TickMs > 0 {
 		cfg.Tick = time.Duration(req.TickMs) * time.Millisecond

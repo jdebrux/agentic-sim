@@ -15,7 +15,7 @@ func TestNewWorldView(t *testing.T) {
 		addEvent(t, w, Event{ID: "evt-1", Tick: 2, ActorID: "agent-1", Witnesses: []string{"agent-1"}})
 		addEvent(t, w, Event{ID: "evt-2", Tick: 2, ActorID: "agent-2", Witnesses: []string{"agent-1", "agent-2"}})
 
-		view := NewWorldView(w, "agent-1")
+		view := NewWorldView(w, "agent-1", 0)
 
 		if view.WorldID != w.ID {
 			t.Fatalf("expected WorldID %s, got %s", w.ID, view.WorldID)
@@ -46,10 +46,43 @@ func TestNewWorldView(t *testing.T) {
 			addEvent(t, w, Event{ID: fmt.Sprint(i), Tick: 4, Witnesses: []string{"a", "b"}})
 		}
 
-		events := NewWorldView(w, "a").RecentEvents
+		events := NewWorldView(w, "a", 0).RecentEvents
 
 		if len(events) != 20 || events[0].ID != "0" || events[19].ID != "19" {
 			t.Fatalf("expected all 20 witnessed events in order, got %+v", events)
+		}
+	})
+
+	t.Run("fills memory with older witnessed events", func(t *testing.T) {
+		w := NewWorld()
+		w.Timestep = 9
+		for i := range 6 {
+			addEvent(t, w, Event{ID: fmt.Sprint(i), Tick: int64(i), Witnesses: []string{"a"}})
+			addEvent(t, w, Event{ID: "unseen", Tick: int64(i), Witnesses: []string{"b"}})
+		}
+
+		events := NewWorldView(w, "a", 3).RecentEvents
+
+		if len(events) != 3 || events[0].ID != "3" || events[2].ID != "5" {
+			t.Fatalf("expected the last three witnessed events, oldest first, got %+v", events)
+		}
+	})
+
+	t.Run("keeps an actor's private fields from others", func(t *testing.T) {
+		w := NewWorld()
+		w.Timestep = 1
+		addEvent(t, w, Event{ID: "evt", ActorID: "a", Witnesses: []string{"a", "b"}, Payload: map[string]any{
+			"message": "hi", "location": "", "reason": "secret", "energy_after": 4,
+		}})
+
+		seen := NewWorldView(w, "b", 0).RecentEvents[0].Payload
+		own := NewWorldView(w, "a", 0).RecentEvents[0].Payload
+
+		if len(seen) != 1 || seen["message"] != "hi" {
+			t.Fatalf("expected only the message, got %+v", seen)
+		}
+		if own["reason"] != "secret" || w.Events[0].Payload["reason"] != "secret" {
+			t.Fatalf("expected the actor and the record to keep the reason, got %+v", own)
 		}
 	})
 
@@ -57,7 +90,7 @@ func TestNewWorldView(t *testing.T) {
 		w := NewWorld()
 		addAgent(t, w, "agent-present", "loc_default")
 
-		view := NewWorldView(w, "agent-missing")
+		view := NewWorldView(w, "agent-missing", 0)
 
 		if view.Self.ID != "" {
 			t.Fatalf("expected zero-value Self when agent missing, got %s", view.Self.ID)
