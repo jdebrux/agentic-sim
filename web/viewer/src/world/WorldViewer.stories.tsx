@@ -93,6 +93,19 @@ export const Chatting = meta.story({
   },
 })
 
+export const Inspecting = meta.story({
+  args: { run: 'recorded', connect: replay(recording) },
+  play: async ({ canvas, userEvent }) => {
+    // Narrow windows start with the panel closed.
+    const toggle = await canvas.findByRole('button', { name: 'Activity' })
+    if (toggle.getAttribute('aria-expanded') !== 'true') await userEvent.click(toggle)
+
+    await userEvent.click(await canvas.findByRole('button', { name: 'A' }))
+
+    await expect(canvas.getByRole('complementary', { name: 'Activity' })).toHaveTextContent('anthropic/claude')
+  },
+})
+
 export const UnknownLocation = meta.story({
   args: {
     run: 'cave',

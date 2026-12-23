@@ -125,6 +125,10 @@ interface Props {
   said?: readonly Said[]
   /** What agents are doing, by ID. Each is acted out. */
   acts?: ReadonlyMap<string, Act>
+  /** The agent being looked at, whose name stands out. */
+  selected?: string | undefined
+  /** Called when a creature is clicked, not dragged. */
+  onSelect?: (id: string) => void
 }
 
 export function GeneratedWorld({
@@ -138,6 +142,8 @@ export function GeneratedWorld({
   agents = NOBODY,
   said = SILENCE,
   acts = IDLE,
+  selected,
+  onSelect,
 }: Props) {
   const { scene, draw, ground, standing, bubble } = useScene(seed, mode, demo)
   const lettered = useFont()
@@ -154,6 +160,7 @@ export function GeneratedWorld({
   const centre = { x: within(wanted.x, view.width, scene.width), y: within(wanted.y, view.height, scene.height) }
   const camera = { x: Math.round(centre.x - view.width / 2), y: Math.round(centre.y - view.height / 2) }
   const drag = useRef<{ x: number; y: number }>(null)
+  const dragged = useRef(false)
 
   const pan = (dx: number, dy: number) =>
     setMoved({
@@ -170,7 +177,22 @@ export function GeneratedWorld({
     const dy = Math.round((last.y - event.clientY) * artPerCss)
     if (dx === 0 && dy === 0) return
     drag.current = { x: event.clientX, y: event.clientY }
+    dragged.current = true
     pan(dx, dy)
+  }
+
+  /** The creature under the pointer, the nearest one if several. */
+  const creatureAt = (event: PointerEvent<HTMLDivElement>) => {
+    const canvas = event.currentTarget.querySelector('canvas')
+    if (!canvas) return
+    const bounds = canvas.getBoundingClientRect()
+    const artPerCss = view.width / bounds.width
+    const x = (event.clientX - bounds.left) * artPerCss + camera.x
+    const y = (event.clientY - bounds.top) * artPerCss + camera.y
+    const under = [...boxes].filter(
+      ([, box]) => x >= box.x && x < box.x + CREATURE_BOX.width && y >= box.y && y < box.y + CREATURE_BOX.height,
+    )
+    return under.sort(([, a], [, b]) => b.y - a.y)[0]?.[0]
   }
 
   const idle = living ? Math.floor(now / 50) : 0
@@ -228,7 +250,7 @@ export function GeneratedWorld({
       depth,
     })
     const label = name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH - 2)}..` : name
-    names.push(hang(`n${id}`, scene.nameplate(label), -3, 10_001))
+    names.push(hang(`n${id}`, scene.nameplate(label, id === selected), -3, 10_001))
     const message = speech.of(id)
     // The newest is drawn on top. A location sign is already overhead.
     // What is said takes the place of what flies about.
@@ -265,11 +287,14 @@ export function GeneratedWorld({
       style={{ height: '100vh', position: 'relative', cursor: 'grab', touchAction: 'none' }}
       onPointerDown={(event) => {
         drag.current = { x: event.clientX, y: event.clientY }
+        dragged.current = false
         event.currentTarget.setPointerCapture(event.pointerId)
       }}
       onPointerMove={onPointerMove}
-      onPointerUp={() => {
+      onPointerUp={(event) => {
         drag.current = null
+        const id = dragged.current ? undefined : creatureAt(event)
+        if (id !== undefined) onSelect?.(id)
       }}
       onKeyDown={(event) => {
         const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]

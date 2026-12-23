@@ -4,6 +4,7 @@ import type { ListRuns } from '../api/runs'
 import { createRunStore } from '../api/store'
 import { type Connect, watchRun } from '../api/watchRun'
 import { useDevicePixelRatio } from '../pixi/useDevicePixelRatio'
+import { ActivityPanel } from './ActivityPanel'
 import { actsOf } from './acts'
 import { placeAgents } from './agents'
 import { GeneratedWorld } from './GeneratedWorld'
@@ -15,6 +16,8 @@ import { clampZoom, MAX_ZOOM, MIN_ZOOM, startingZoom, viewAt } from './zoom'
 
 /** Wheel travel for one zoom step. Trackpads send many small movements. */
 const WHEEL_STEP = 100
+/** Narrower than this, the panel starts closed so the island has room. */
+const ROOMY = 800
 
 const BUTTON = { width: 32, height: 32, border: 0, background: '#14121c', color: '#f6e7c8', font: 'inherit' } as const
 
@@ -32,9 +35,12 @@ interface Props {
 export function WorldViewer({ seed, run: first, connect, listRuns }: Props) {
   const [run, setRun] = useState(first)
   const runs = useRuns(listRuns)
+  const [open, setOpen] = useState(() => window.innerWidth >= ROOMY)
+  const [selected, setSelected] = useState<string>()
   // The address keeps naming the run, so that a reload or a shared link opens it.
   const choose = (id: string | undefined) => {
     setRun(id)
+    setSelected(undefined)
     const url = new URL(window.location.href)
     if (id) url.searchParams.set('run', id)
     else url.searchParams.delete('run')
@@ -97,47 +103,73 @@ export function WorldViewer({ seed, run: first, connect, listRuns }: Props) {
     }
   }, [])
 
+  const select = (id: string) => {
+    setSelected(id)
+    setOpen(true)
+  }
+
   return (
-    <div ref={frame} style={{ height: '100%', overflow: 'hidden', position: 'relative' }}>
-      {size && (
-        <GeneratedWorld
-          // Another run's creatures MUST NOT inherit this one's walks and bubbles.
-          key={run ?? ''}
-          seed={seed}
-          mode="day"
-          animate
-          demo={false}
-          agents={agents}
-          said={said}
-          acts={acts}
-          scale={zoom}
-          view={viewAt(size, dpr, zoom)}
-        />
-      )}
-      {run && (
-        <RunStatus connection={connection} tick={log.snapshots.at(-1)?.tick} agents={agents} said={said} acts={acts} />
-      )}
-      <RunPicker runs={runs} selected={run} onChoose={choose} />
-      <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4 }}>
-        <button
-          type="button"
-          aria-label="Zoom out"
-          style={BUTTON}
-          disabled={zoom <= MIN_ZOOM}
-          onClick={() => setChosen(clampZoom(zoom - 1))}
-        >
-          −
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          style={BUTTON}
-          disabled={zoom >= MAX_ZOOM}
-          onClick={() => setChosen(clampZoom(zoom + 1))}
-        >
-          +
-        </button>
+    <div style={{ height: '100%', display: 'flex' }}>
+      <div ref={frame} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+        {size && (
+          <GeneratedWorld
+            // Another run's creatures MUST NOT inherit this one's walks and bubbles.
+            key={run ?? ''}
+            seed={seed}
+            mode="day"
+            animate
+            demo={false}
+            agents={agents}
+            said={said}
+            acts={acts}
+            scale={zoom}
+            selected={selected}
+            onSelect={select}
+            view={viewAt(size, dpr, zoom)}
+          />
+        )}
+        {run && (
+          <RunStatus
+            connection={connection}
+            tick={log.snapshots.at(-1)?.tick}
+            agents={agents}
+            said={said}
+            acts={acts}
+          />
+        )}
+        <RunPicker runs={runs} selected={run} onChoose={choose} />
+        <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 4 }}>
+          {run && (
+            <button
+              type="button"
+              style={{ ...BUTTON, width: 'auto', padding: '0 8px' }}
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+            >
+              Activity
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Zoom out"
+            style={BUTTON}
+            disabled={zoom <= MIN_ZOOM}
+            onClick={() => setChosen(clampZoom(zoom - 1))}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            style={BUTTON}
+            disabled={zoom >= MAX_ZOOM}
+            onClick={() => setChosen(clampZoom(zoom + 1))}
+          >
+            +
+          </button>
+        </div>
       </div>
+      {run && open && <ActivityPanel log={log} selected={selected} onSelect={setSelected} />}
     </div>
   )
 }

@@ -87,8 +87,8 @@ export interface Scene {
   creature: (model: string, id: string, x: number, y: number, level: number, step: number, face?: Face) => Sprite
   /** A small sign hanging over a world voxel. */
   sign: (text: string, x: number, y: number, level: number) => Sprite
-  /** A name on a plate, placed from the middle of its top edge. */
-  nameplate: (name: string) => Picture
+  /** A name on a plate, placed from the middle of its top edge. A chosen one is inverted. */
+  nameplate: (name: string, chosen?: boolean) => Picture
   /** A speech bubble, placed from the tip of its tail. Not cached: what is said has no end. */
   bubble: (lines: readonly string[]) => Picture
   /** Something that flies around a creature, placed from its top-left corner. */
@@ -293,9 +293,9 @@ function figures(palette: Palette) {
     y: from === 'top' ? 0 : -picture.image.height,
   })
 
-  const nameplate: Scene['nameplate'] = (name) =>
+  const nameplate: Scene['nameplate'] = (name, chosen = false) =>
     hung(
-      baked(`name ${name}`, () => plate([name], 'ink', 'cream').runs),
+      baked(`name ${chosen} ${name}`, () => plate([name], chosen ? 'gold' : 'ink', chosen ? 'ink' : 'cream').runs),
       'top',
     )
 
