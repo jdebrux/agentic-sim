@@ -95,3 +95,18 @@ describe('PixelStage on screen', () => {
     expect(nonUniformBlocks, 'art pixels not rendered as solid N×N blocks').toBe(0)
   })
 })
+
+it('repaints when its background changes', async () => {
+  const canvas = await renderStage(1)
+  const stage = (background: number) => (
+    <PixelStage logicalWidth={4} logicalHeight={4} scale={1} label="grid" background={background}>
+      {null}
+    </PixelStage>
+  )
+  const corner = async () => [...(await screenshotPixels(canvas)).data.slice(0, 3)]
+
+  root?.render(stage(0xff0000))
+  await expect.poll(corner).toEqual([255, 0, 0])
+  root?.render(stage(0x0000ff))
+  await expect.poll(corner).toEqual([0, 0, 255])
+})
