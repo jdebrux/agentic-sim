@@ -38,3 +38,6 @@ go.work.sum
 __pycache__/
 *.pyc
 .venv/
+
+# `just build` output
+/bin/

@@ -1,5 +1,7 @@
 # Development
 
+With [just](https://github.com/casey/just) installed, `just` lists the common tasks and `just ci` runs CI's checks. The underlying commands:
+
 ```bash
 go build -o ./bin/simserver ./cmd/simserver   # build
 go test ./... -v -cover                        # test everything (what CI runs)
