@@ -388,6 +388,10 @@ func (e *Engine) handleAction(ctx context.Context, action world.AgentAction, sta
 			err = fmt.Errorf("interaction requires target")
 			break
 		}
+		if action.TargetID == action.ActorID {
+			err = fmt.Errorf("interaction requires another agent")
+			break
+		}
 		target, ok := e.World.GetAgent(action.TargetID)
 		if !ok {
 			err = fmt.Errorf("target %s not found for interaction", action.TargetID)
@@ -405,6 +409,10 @@ func (e *Engine) handleAction(ctx context.Context, action world.AgentAction, sta
 		}
 		if action.TargetID == "" {
 			err = fmt.Errorf("trade requires target")
+			break
+		}
+		if action.TargetID == action.ActorID {
+			err = fmt.Errorf("trade requires another agent")
 			break
 		}
 		target, ok := e.World.GetAgent(action.TargetID)
