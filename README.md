@@ -42,6 +42,10 @@ curl -X POST localhost:8080/simulate -d '{
 
 Then open <http://localhost:8080/ui/> and pick the run.
 
+With [just](https://github.com/casey/just) installed, `just install`,
+`just build-viewer`, `just run` and `just agent 9003` (then `9004`) replace the
+build, server and agent commands above. `just` lists the rest.
+
 **With real models:** `API_KEY=sk-... docker compose up -d --build` starts the
 server, a Google ADK agent on `:9001` and a LangGraph agent on `:9002`. Any
 [LiteLLM](https://docs.litellm.ai/docs/providers) model works, local ones
