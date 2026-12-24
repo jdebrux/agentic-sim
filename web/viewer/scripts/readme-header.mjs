@@ -294,10 +294,13 @@ async function draw({ cast, steps, base }) {
     const stroll = `.stroll{animation:stroll ${(path.length * 0.22).toFixed(1)}s steps(${path.length - 1}) infinite alternate}@keyframes stroll{to{transform:translate(${stride.x}px,${stride.y}px)}}`
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH * 2}" height="${HEIGHT * 2}" role="img" aria-label="agentic-sim: little creatures at the market. One says: bring your own brain." shape-rendering="crispEdges" style="image-rendering:pixelated">
 ${movie.head(stroll)}
+<clipPath id="card"><rect width="${WIDTH}" height="${HEIGHT}" rx="6"/></clipPath>
+<g clip-path="url(#card)">
 <rect width="${WIDTH}" height="${HEIGHT}" fill="${hex(colours.sky)}"/>
 <image width="${WIDTH}" height="${HEIGHT}" href="${ground.toDataURL()}"/>
 ${layers.join('\n')}
 ${title}
+</g>
 </svg>
 `
   }
