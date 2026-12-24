@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/header-night.svg">
-  <img src="docs/assets/header-day.svg" width="100%" alt="agentic-sim: little creatures in front of a floating island. One says: bring your own brain.">
+  <img src="docs/assets/header-day.svg" width="100%" alt="agentic-sim: little creatures at the island market. One says: bring your own brain.">
 </picture>
 
 [![CI](https://github.com/jdebrux/agentic-sim/actions/workflows/ci.yml/badge.svg)](https://github.com/jdebrux/agentic-sim/actions/workflows/ci.yml)
