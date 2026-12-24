@@ -12,7 +12,7 @@ import { LANDMARK_LEVEL, type Landmark } from './generate'
 import { buildScene, type Mode, type Picture, point, type Scene } from './scene'
 import { createSpeech, type Said, wrap } from './speech'
 import { spotAt } from './spots'
-import { stack } from './stack'
+import { keptInside, stack } from './stack'
 import { useClock } from './useClock'
 import { levelAt } from './walk'
 import { createWalks } from './walks'
@@ -269,7 +269,12 @@ export function GeneratedWorld({
         fly(`e${id} ${n}`, { ...part, x: box.x + part.x, y: box.y - pose.lift + part.y }, 15_000)
       }
     }
-    if (message) bubbles.push(hang(`b${id}`, bubble(message.text), sign ? 39 : 24, 20_000 + speaking.indexOf(message)))
+    if (message) {
+      const said = hang(`b${id}`, bubble(message.text), sign ? 39 : 24, 20_000 + speaking.indexOf(message))
+      // A speaker in view is read in full. One out of view takes the bubble along.
+      const inView = foot.x >= camera.x && foot.x < camera.x + view.width
+      bubbles.push(inView ? { ...said, x: keptInside(said.x, said.image.width, camera.x, view.width) } : said)
+    }
     return drawn
   })
   for (const { from, to, t } of tosses) {

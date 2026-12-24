@@ -25,3 +25,13 @@ export function stack(boxes: readonly Box[], towards: 'up' | 'down'): number[] {
     return y
   })
 }
+
+/** Clear space between a moved label and the edge of the view. */
+const MARGIN = 2
+
+/**
+ * The left edge that keeps a label inside a view starting at `from`. A label
+ * wider than the view starts at its left edge.
+ */
+export const keptInside = (x: number, width: number, from: number, view: number) =>
+  Math.max(from + MARGIN, Math.min(x, from + view - MARGIN - width))

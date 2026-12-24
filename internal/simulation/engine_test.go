@@ -546,3 +546,19 @@ func TestMemoryAndWorldIDPerRun(t *testing.T) {
 		t.Fatalf("expected no memory and world-abc, got %d and %s", engine.MemoryEvents, engine.World.ID)
 	}
 }
+
+func TestAgentsCannotTargetThemselves(t *testing.T) {
+	engine := NewEngine()
+	for _, kind := range []world.ActionType{world.ActionGreet, world.ActionInteract, world.ActionTrade} {
+		engine.handleAction(context.Background(),
+			world.AgentAction{ActorID: "agent-alice", TargetID: "agent-alice", Type: kind}, engine.locations())
+
+		event := engine.World.Events[len(engine.World.Events)-1]
+		if event.Payload["error"] == nil {
+			t.Fatalf("expected %s at oneself to fail", kind)
+		}
+	}
+	if alice := engine.World.Agents["agent-alice"]; alice.Energy != 100 || alice.Credits != 10 {
+		t.Fatalf("expected nothing to change, got %d energy and %d credits", alice.Energy, alice.Credits)
+	}
+}
