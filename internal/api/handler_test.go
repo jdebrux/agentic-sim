@@ -187,6 +187,7 @@ func TestSimulate_ValidationErrors(t *testing.T) {
 		{"missing duration", `{"duration_ms":0}`, http.StatusBadRequest},
 		{"negative tick", `{"duration_ms":10,"tick_ms":-1}`, http.StatusBadRequest},
 		{"tick too large", `{"duration_ms":10,"tick_ms":10}`, http.StatusBadRequest},
+		{"negative memory", `{"duration_ms":10,"memory_events":-1}`, http.StatusBadRequest},
 		{"negative decision timeout", `{"duration_ms":10,"decision_timeout_ms":-1}`, http.StatusBadRequest},
 		{"malformed json", `{"duration_ms":10,`, http.StatusBadRequest},
 	}

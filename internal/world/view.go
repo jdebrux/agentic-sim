@@ -3,7 +3,7 @@ package world
 import "slices"
 
 // WorldView is a read-only snapshot of the world for a specific agent.
-// RecentEvents holds what the agent witnessed in the last tick.
+// RecentEvents holds the latest events the agent witnessed, oldest first.
 // It is shaped to be easily serialized for ADK context building.
 type WorldView struct {
 	WorldID      string       `json:"world_id"`
@@ -15,8 +15,16 @@ type WorldView struct {
 	AtMarket     bool         `json:"at_market"`
 }
 
-// NewWorldView builds a read-only view for the given agent.
-func NewWorldView(w *World, agentID string) WorldView {
+// DefaultMemoryEvents is how many witnessed events a view holds by default.
+const DefaultMemoryEvents = 10
+
+// public are the payload fields that others could see or hear. The rest, such
+// as the actor's reason and energy, is private to the actor.
+var public = []string{"message", "location", "credits_transferred"}
+
+// NewWorldView builds a read-only view for the given agent. It holds the last
+// memory events the agent witnessed, and always all of the last tick's.
+func NewWorldView(w *World, agentID string, memory int) WorldView {
 	self := AgentState{}
 	others := make([]AgentState, 0, len(w.Agents))
 
@@ -33,17 +41,19 @@ func NewWorldView(w *World, agentID string) WorldView {
 		locations = append(locations, loc)
 	}
 
-	// Events are in tick order, so the last tick's are at the end.
-	first := len(w.Events)
-	for first > 0 && w.Events[first-1].Tick >= w.Timestep-1 {
-		first--
-	}
+	// Events are in tick order, so the walk back can stop at the first one that
+	// is both older than the last tick and more than the memory holds.
 	witnessed := []Event{}
-	for _, event := range w.Events[first:] {
+	for i := len(w.Events) - 1; i >= 0; i-- {
+		event := w.Events[i]
+		if event.Tick < w.Timestep-1 && len(witnessed) >= memory {
+			break
+		}
 		if slices.Contains(event.Witnesses, agentID) {
-			witnessed = append(witnessed, event)
+			witnessed = append(witnessed, seenBy(event, agentID))
 		}
 	}
+	slices.Reverse(witnessed)
 
 	return WorldView{
 		WorldID:      w.ID,
@@ -54,4 +64,20 @@ func NewWorldView(w *World, agentID string) WorldView {
 		RecentEvents: witnessed,
 		AtMarket:     self.Location == "loc_market",
 	}
+}
+
+// seenBy returns the event as the agent may know it. The payload of a recorded
+// event MUST NOT change, so others get a copy.
+func seenBy(event Event, agentID string) Event {
+	if event.ActorID == agentID {
+		return event
+	}
+	payload := map[string]any{}
+	for _, key := range public {
+		if value, ok := event.Payload[key]; ok && value != "" {
+			payload[key] = value
+		}
+	}
+	event.Payload = payload
+	return event
 }

@@ -56,6 +56,9 @@ type Engine struct {
 	// Tick when zero, so one slow or hung agent can delay a tick but never
 	// stalls the simulation indefinitely.
 	DecisionTimeout time.Duration
+	// MemoryEvents is how many witnessed events each agent is told. Zero means
+	// only the last tick's.
+	MemoryEvents int
 	// OnEvent, if set, is invoked synchronously with every event the engine
 	// records, in tick order. Used by the Manager to fan events out to
 	// history buffers and live subscribers (e.g. the SSE stream endpoint).
@@ -75,8 +78,10 @@ type Metrics struct {
 type EngineConfig struct {
 	Tick            time.Duration
 	DecisionTimeout time.Duration
-	Agents          []AgentRegistration
-	Locations       []world.Location
+	// MemoryEvents is nil for world.DefaultMemoryEvents.
+	MemoryEvents *int
+	Agents       []AgentRegistration
+	Locations    []world.Location
 }
 
 // NewEngine initializes a new simulation engine with defaults.
@@ -113,7 +118,13 @@ func NewEngineWithConfig(cfg EngineConfig) *Engine {
 		}
 	}
 
+	memory := world.DefaultMemoryEvents
+	if cfg.MemoryEvents != nil {
+		memory = *cfg.MemoryEvents
+	}
+
 	return &Engine{
+		MemoryEvents:    memory,
 		World:           w,
 		Tick:            tickOrDefault(cfg.Tick, 1*time.Second),
 		DecisionTimeout: cfg.DecisionTimeout,
@@ -169,6 +180,11 @@ func (e *Engine) Run(ctx context.Context, duration time.Duration) {
 
 	ticker := time.NewTicker(e.Tick)
 	defer ticker.Stop()
+
+	// Agents that keep their own memory tell runs apart by world ID.
+	if e.RunID != "" {
+		e.World.ID = "world-" + e.RunID
+	}
 
 	end := time.After(duration)
 
@@ -251,7 +267,7 @@ func (e *Engine) decideActions(ctx context.Context) []world.AgentAction {
 // degrading to idle if it errors or times out so one bad agent never stalls
 // the tick loop.
 func (e *Engine) decideOne(ctx context.Context, client AgentClient) world.AgentAction {
-	view := world.NewWorldView(e.World, client.GetID())
+	view := world.NewWorldView(e.World, client.GetID(), e.MemoryEvents)
 
 	decideCtx, cancel := context.WithTimeout(ctx, e.decisionTimeout())
 	defer cancel()

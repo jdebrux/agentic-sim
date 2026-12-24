@@ -508,7 +508,7 @@ func TestEngineApplyActionsHearing(t *testing.T) {
 
 	heard := func(id string) []string {
 		got := []string{}
-		for _, event := range world.NewWorldView(engine.World, id).RecentEvents {
+		for _, event := range world.NewWorldView(engine.World, id, engine.MemoryEvents).RecentEvents {
 			got = append(got, event.ActorID+" "+event.Type)
 		}
 		return got
@@ -529,5 +529,20 @@ func TestEngineApplyActionsHearing(t *testing.T) {
 		if event.ActorID == "greeter" && event.Payload["error"] != nil {
 			t.Errorf("expected the greeting to land, got %v", event.Payload["error"])
 		}
+	}
+}
+
+func TestMemoryAndWorldIDPerRun(t *testing.T) {
+	none := 0
+	if got := NewEngine().MemoryEvents; got != world.DefaultMemoryEvents {
+		t.Fatalf("expected default memory, got %d", got)
+	}
+	engine := NewEngineWithConfig(EngineConfig{Tick: time.Millisecond, MemoryEvents: &none})
+	engine.RunID = "abc"
+
+	engine.Run(context.Background(), 5*time.Millisecond)
+
+	if engine.MemoryEvents != 0 || engine.World.ID != "world-abc" {
+		t.Fatalf("expected no memory and world-abc, got %d and %s", engine.MemoryEvents, engine.World.ID)
 	}
 }

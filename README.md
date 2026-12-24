@@ -145,8 +145,11 @@ Any process that can serve an A2A Agent Card and respond to `SendMessage` qualif
 }
 ```
 
-`recent_events` holds what the agent witnessed in the last tick: what happened
-where it was, plus anything aimed at it. A move is seen at both ends, and a
+`recent_events` holds the last 10 events the agent witnessed, oldest first, and
+always all of the last tick's: what happened where it was, what was aimed at it
+and what it did. Set `memory_events` on `POST /simulate` to change the number;
+`0` means only the last tick's. Others' events carry only what could be seen or
+heard, not the actor's `reason` or energy. `world_id` is unique to the run. A move is seen at both ends, and a
 failed action only by the agent that tried it. Moves apply after everything
 else, so agents who decide while together can still reach each other.
 
