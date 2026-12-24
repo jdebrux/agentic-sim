@@ -1,5 +1,6 @@
 /**
- * Draws the README header from the game's own art, by day and by night.
+ * Draws the README's pictures from the game's own art: the header, by day and by
+ * night, and the four steps of a tick.
  * Run with `pnpm readme:header`.
  */
 import { writeFile } from 'node:fs/promises'
@@ -19,8 +20,16 @@ const CAST = [
   'qwen/qwen',
 ]
 
+/** A tick in four steps, each acted out by a creature. */
+const STEPS = [
+  { model: 'openai/gpt-4o', id: 'gpt', name: '1. look', says: ['world view as JSON'] },
+  { model: 'anthropic/claude', id: 'claude', face: 'asleep', name: '2. think', says: ['your process,', 'your model'] },
+  { model: 'gemini/pro', id: 'gemini', face: 'happy', name: '3. act', says: ['one JSON action'] },
+  { model: 'deepseek/chat', id: 'deepseek', face: 'dizzy', name: '4. judge', says: ['server applies', 'or refuses'] },
+]
+
 /** Runs in the page, where the art can be baked on a canvas. */
-async function draw({ cast, base }) {
+async function draw({ cast, steps, base }) {
   const load = (path) => import(`${base}src/${path}`)
   const [scene, creature, drawing, pixels, palette, font] = await Promise.all(
     ['world/scene.ts', 'art/creature.ts', 'art/drawCreature.ts', 'art/pixels.ts', 'art/palette.ts', 'art/font.ts'].map(
@@ -38,6 +47,56 @@ async function draw({ cast, base }) {
       byColour.set(fill, `${byColour.get(fill) ?? ''}M${x} ${y}h${w}v1h-${w}z`)
     }
     return [...byColour].map(([fill, d]) => `<path fill="${fill}" d="${d}"/>`).join('')
+  }
+
+  /** A creature idling, `n` setting where in its idle it starts. */
+  const critter = (look, n, x, y, scale, colours, face) => {
+    const frames = Array.from({ length: drawing.IDLE_FRAMES }, (_, frame) => {
+      // Each creature starts elsewhere in its idle, so the line doesn't move as one.
+      const delay = ((frame + n * 3) % drawing.IDLE_FRAMES) * 0.2 - 1.6
+      const runs = drawing.creatureRuns(look, 0, 0, frame, face)
+      return `<g class="f${frame === 0 ? ' still' : ''}" style="animation-delay:${delay.toFixed(1)}s">${paths(runs, colours)}</g>`
+    })
+    return `<g transform="translate(${x} ${y}) scale(${scale})">${frames.join('')}</g>`
+  }
+  const IDLE = `<style>
+.f{visibility:hidden;animation:f 1.6s step-end infinite}
+@keyframes f{0%{visibility:visible}12.5%{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.f{animation:none}.still{visibility:visible}}
+</style>`
+
+  /** Pixel text centred on `x`, its capitals starting at `y`. */
+  const words = (text, x, y, scale, ink, colours) => {
+    const left = Math.round(x - (font.textWidth(text) * scale) / 2)
+    const runs = font.textRuns(text, 0, 0, ink)
+    return `<g transform="translate(${left} ${y}) scale(${scale})" shape-rendering="crispEdges">${paths(runs, colours)}</g>`
+  }
+
+  const tick = () => {
+    const colours = palette.PALETTES.night
+    const width = 880
+    const height = 270
+    const column = width / steps.length
+    const drawn = steps.map(({ model, id, face, name, says }, n) => {
+      const middle = column * (n + 0.5)
+      const scale = 5
+      // Every other step sits higher, so the four read as a path.
+      const lift = n % 2 ? 0 : 12
+      const x = Math.round(middle - (drawing.CREATURE_BOX.width * scale) / 2)
+      const lines = says.map((line, i) => words(line, middle, 218 + lift + i * 22, 2, 0xf6e7c8, colours))
+      return [
+        `<g shape-rendering="crispEdges">${critter(creature.lookFor(model, id), n, x, 14 + lift, scale, colours, face)}</g>`,
+        words(name, middle, 172 + lift, 4, 0xf6e7c8, colours),
+        ...lines,
+      ].join('')
+    })
+    const said = steps.map(({ name, says }) => `${name}, ${says.join(' ')}`).join('; ')
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${said}">
+${IDLE}
+<rect width="${width}" height="${height}" rx="12" fill="${hex(colours.sky)}"/>
+${drawn.join('\n')}
+</svg>
+`
   }
 
   const header = (mode) => {
@@ -89,21 +148,11 @@ async function draw({ cast, base }) {
       const scale = 5
       const x = Math.round(20 + slot * n + (slot - drawing.CREATURE_BOX.width * scale) / 2)
       const y = height - drawing.CREATURE_BOX.height * scale - 4
-      const frames = Array.from({ length: drawing.IDLE_FRAMES }, (_, frame) => {
-        // Each creature starts elsewhere in its idle, so the line doesn't move as one.
-        const delay = ((frame + n * 3) % drawing.IDLE_FRAMES) * 0.2 - 1.6
-        const runs = drawing.creatureRuns(look, 0, 0, frame)
-        return `<g class="f${frame === 0 ? ' still' : ''}" style="animation-delay:${delay.toFixed(1)}s">${paths(runs, colours)}</g>`
-      })
-      return `<g transform="translate(${x} ${y}) scale(${scale})">${frames.join('')}</g>`
+      return critter(look, n, x, y, scale, colours)
     })
 
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="agentic-sim: creatures on a floating island. Bring your own brain.">
-<style>
-.f{visibility:hidden;animation:f 1.6s step-end infinite}
-@keyframes f{0%{visibility:visible}12.5%{visibility:hidden}}
-@media (prefers-reduced-motion:reduce){.f{animation:none}.still{visibility:visible}}
-</style>
+${IDLE}
 <rect width="${width}" height="${height}" rx="12" fill="${hex(colours.sky)}"/>
 <image x="20" y="128" width="${island.width}" height="${island.height}" href="${island.toDataURL()}"/>
 <g transform="translate(${titleLeft} 36) scale(${titleScale})" shape-rendering="crispEdges">${paths(title, colours)}</g>
@@ -113,7 +162,7 @@ async function draw({ cast, base }) {
 `
   }
 
-  return { day: header('day'), night: header('night') }
+  return { 'header-day': header('day'), 'header-night': header('night'), tick: tick() }
 }
 
 const server = await createServer({ server: { port: 0 }, logLevel: 'error' })
@@ -124,8 +173,8 @@ try {
   const url = server.resolvedUrls.local[0]
   // A plain file: opening the app itself would call the server.
   await page.goto(`${url}tiny5-OFL.txt`)
-  const drawn = await page.evaluate(draw, { cast: CAST, base: server.config.base })
-  for (const [mode, svg] of Object.entries(drawn)) await writeFile(new URL(`header-${mode}.svg`, OUT), svg)
+  const drawn = await page.evaluate(draw, { cast: CAST, steps: STEPS, base: server.config.base })
+  for (const [name, svg] of Object.entries(drawn)) await writeFile(new URL(`${name}.svg`, OUT), svg)
 } finally {
   await browser.close()
   await server.close()

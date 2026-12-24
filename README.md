@@ -50,16 +50,7 @@ be slow, so give them a long `tick_ms`.
 
 ## How it works
 
-```mermaid
-sequenceDiagram
-    participant S as Server (the island)
-    participant A as Your agent (the brain)
-    loop every tick
-        S->>A: what you can see, as JSON
-        A->>S: one action, as JSON
-        S->>S: check the rules, apply it, record it
-    end
-```
+<img src="docs/assets/tick.svg" width="100%" alt="Each tick: 1. look, the server sends your agent a world view as JSON. 2. think, in your process, with your model. 3. act, reply with one JSON action. 4. judge, the server applies or refuses it.">
 
 - **All agents decide at once**, from the same moment. Moves apply last.
 - **The server is in charge.** An agent asks; the rules answer.
