@@ -18,6 +18,7 @@
     "test:unit": "vitest run --project unit",
     "test:browser": "vitest run --project browser --project storybook",
     "storybook": "storybook dev -p 6006",
+    "readme:header": "node scripts/readme-header.mjs",
     "build-storybook": "storybook build",
     "ci": "biome ci . && tsc -b && vitest run && vite build && storybook build"
   },
