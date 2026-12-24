@@ -1,7 +1,8 @@
 import './setup'
 import { Application, useApplication } from '@pixi/react'
-import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { register } from './drawing'
+import { GraphicsNotice } from './GraphicsNotice'
 import { integerScale } from './integerScale'
 import { useDevicePixelRatio } from './useDevicePixelRatio'
 import './PixelStage.css'
@@ -17,6 +18,8 @@ export interface PixelStageProps {
   /** Accessible description of what the canvas shows. */
   label: string
   children?: ReactNode
+  /** How long the graphics may take to start before the stage says they failed. */
+  patienceMs?: number
 }
 
 function Registered() {
@@ -63,11 +66,34 @@ export function PixelStage({
   background = 0x14121c,
   label,
   children,
+  patienceMs = 8000,
 }: PixelStageProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const dpr = useDevicePixelRatio()
   const [available, setAvailable] = useState<{ width: number; height: number }>()
   const [ready, setReady] = useState(false)
+  const [late, setLate] = useState(false)
+  const [lost, setLost] = useState(false)
+
+  // Pixi reports neither a failed start nor a lost context to its caller.
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    if (!frame) return
+    const onLost = () => setLost(true)
+    const onRestored = () => setLost(false)
+    // These events don't bubble, so they MUST be caught on the way down.
+    frame.addEventListener('webglcontextlost', onLost, true)
+    frame.addEventListener('webglcontextrestored', onRestored, true)
+    return () => {
+      frame.removeEventListener('webglcontextlost', onLost, true)
+      frame.removeEventListener('webglcontextrestored', onRestored, true)
+    }
+  }, [])
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), patienceMs)
+    return () => clearTimeout(timer)
+  }, [patienceMs])
 
   useLayoutEffect(() => {
     const frame = frameRef.current
@@ -94,34 +120,39 @@ export function PixelStage({
     ? ({ '--stage-css-width': `${fit.cssWidth}px`, '--stage-css-height': `${fit.cssHeight}px` } as CSSProperties)
     : undefined
 
+  const failed = fit !== undefined && (lost || (late && !ready))
+
   return (
-    <div
-      ref={frameRef}
-      className="pixel-stage"
-      role="img"
-      aria-label={label}
-      data-scale={fit?.scale}
-      data-ready={ready || undefined}
-      style={style}
-    >
-      {fit && (
-        <Application
-          width={logicalWidth}
-          height={logicalHeight}
-          resolution={1}
-          autoDensity={false}
-          antialias={false}
-          roundPixels
-          background={background}
-          preference="webgl"
-          onInit={() => setReady(true)}
-        >
-          <Registered />
-          <BufferSize width={logicalWidth} height={logicalHeight} />
-          <Background color={background} />
-          {children}
-        </Application>
-      )}
+    <div className="pixel-stage-box">
+      <div
+        ref={frameRef}
+        className="pixel-stage"
+        role="img"
+        aria-label={label}
+        data-scale={fit?.scale}
+        data-ready={ready || undefined}
+        style={style}
+      >
+        {fit && (
+          <Application
+            width={logicalWidth}
+            height={logicalHeight}
+            resolution={1}
+            autoDensity={false}
+            antialias={false}
+            roundPixels
+            background={background}
+            preference="webgl"
+            onInit={() => setReady(true)}
+          >
+            <Registered />
+            <BufferSize width={logicalWidth} height={logicalHeight} />
+            <Background color={background} />
+            {children}
+          </Application>
+        )}
+      </div>
+      {failed && <GraphicsNotice onReload={() => window.location.reload()} />}
     </div>
   )
 }

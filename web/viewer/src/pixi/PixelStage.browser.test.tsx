@@ -1,5 +1,6 @@
+import { Application } from 'pixi.js'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { CALIBRATION_PALETTE, CALIBRATION_SIZE, PixelGrid } from './PixelGrid'
 import { PixelStage } from './PixelStage'
@@ -109,4 +110,33 @@ it('repaints when its background changes', async () => {
   await expect.poll(corner).toEqual([255, 0, 0])
   root?.render(stage(0x0000ff))
   await expect.poll(corner).toEqual([0, 0, 255])
+})
+
+const alert = () => host?.querySelector('[role="alert"]')
+
+it('says so when the graphics are taken away, until they return', async () => {
+  const canvas = await renderStage(1)
+  expect(alert()).toBeNull()
+
+  canvas.dispatchEvent(new Event('webglcontextlost'))
+  await expect.poll(alert).toBeTruthy()
+
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  await expect.poll(alert).toBeNull()
+})
+
+it('says so when the graphics never start', async () => {
+  const init = vi.spyOn(Application.prototype, 'init').mockReturnValue(new Promise<void>(() => {}))
+  host = document.createElement('div')
+  host.style.cssText = 'width: 800px; height: 600px'
+  document.body.append(host)
+  root = createRoot(host)
+  root.render(
+    <PixelStage logicalWidth={4} logicalHeight={4} label="grid" patienceMs={50}>
+      {null}
+    </PixelStage>,
+  )
+
+  await expect.poll(alert).toBeTruthy()
+  init.mockRestore()
 })
